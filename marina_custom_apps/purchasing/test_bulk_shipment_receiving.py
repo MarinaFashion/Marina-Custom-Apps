@@ -65,6 +65,7 @@ class TestBulkShipmentPaste(unittest.TestCase):
             rows, errors = _evaluate("BAD-SKU\t6", "SUPPLIER", "COMPANY")
         self.assertFalse(errors)
         self.assertEqual(rows[0]["status"], "Invalid Item")
+        self.assertNotIn("variance", rows[0])
 
     def test_without_po_creates_unlinked_unsaved_receipt_item(self):
         class UnsavedReceipt:
@@ -167,7 +168,7 @@ class TestBulkShipmentPaste(unittest.TestCase):
         self.assertEqual(rows[0]["po_qty"], 210)
         self.assertEqual(rows[0]["previous_received"], 199)
         self.assertEqual(rows[0]["outstanding_qty"], 5)
-        self.assertEqual(rows[0]["variance"], 1)
+        self.assertEqual(rows[0]["variance"], -5)
 
     def test_only_readable_submitted_supplier_company_parents_are_used(self):
         line = SimpleNamespace(parent="PO-allowed", item_code="SKU-A")
@@ -195,10 +196,47 @@ class TestBulkShipmentPaste(unittest.TestCase):
         self.assertEqual(rows[0]["po_qty"], 180)
         self.assertEqual(rows[0]["previous_received"], 185)
         self.assertEqual(rows[0]["outstanding_qty"], 0)
-        self.assertEqual(rows[0]["variance"], 6)
+        self.assertEqual(rows[0]["variance"], 11)
         self.assertTrue(rows[1]["requires_rate"])
         self.assertEqual(rows[1]["po_qty"], 0)
+        self.assertEqual(rows[1]["variance"], 3)
         self.assertEqual(mismatch[0]["status"], "Currency Mismatch")
+
+    def test_cumulative_variance_for_screenshot_variants(self):
+        # Includes a fully received PO with prior unlinked excess.
+        codes = ["XS", "S", "M", "L"]
+        ordered = [140, 160, 140, 110]
+        previous = [136, 137, 136, 136]
+        outstanding = [4, 23, 4, 0]
+        incoming = [18, 15, 5, 4]
+        history = {}
+        matches = {}
+        for code, po_qty, received, open_qty in zip(codes, ordered, previous, outstanding):
+            history[code] = {"po_qty": po_qty, "previous_received": received,
+                             "historical_po": {"po_title": "STYLE", "currency": "CNY", "rate": 180}}
+            if open_qty:
+                matches[code] = [{"po_title": "STYLE", "currency": "CNY", "outstanding_qty": open_qty}]
+        with patch("marina_custom_apps.purchasing.bulk_shipment_receiving._lookup",
+                   return_value=(matches, dict.fromkeys(codes, "STYLE"), history)):
+            rows, errors = _evaluate("\n".join(f"{code}\t{qty}" for code, qty in zip(codes, incoming)),
+                                     "S", "C", "CNY")
+        self.assertFalse(errors)
+        self.assertEqual([row["variance"] for row in rows], [14, -8, 1, 30])
+        self.assertEqual([row["outstanding_qty"] for row in rows], outstanding)
+        self.assertEqual(rows[-1]["status"], "No Available PO")
+
+    def test_cumulative_variance_and_open_balance_both_require_review(self):
+        codes = ["A", "B", "C", "D"]
+        history = {code: {"po_qty": 100, "previous_received": received}
+                   for code, received in zip(codes, [90, 90, 90, 80])}
+        matches = {code: [{"po_title": "STYLE", "currency": "CNY", "outstanding_qty": open_qty}]
+                   for code, open_qty in zip(codes, [5, 10, 10, 10])}
+        with patch("marina_custom_apps.purchasing.bulk_shipment_receiving._lookup",
+                   return_value=(matches, dict.fromkeys(codes, "STYLE"), history)):
+            rows, errors = _evaluate("A\t10\nB\t10\nC\t15\nD\t10", "S", "C", "CNY")
+        self.assertFalse(errors)
+        self.assertEqual([row["variance"] for row in rows], [0, 0, 5, -10])
+        self.assertEqual([row["status"] for row in rows], ["Variance", "Matched", "Variance", "Variance"])
 
     def test_historical_receipt_rate_and_header_warehouse_are_authoritative(self):
         class UnsavedReceipt:
@@ -311,4 +349,5 @@ class TestBulkShipmentPaste(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 
