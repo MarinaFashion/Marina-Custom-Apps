@@ -165,6 +165,10 @@ def _evaluate(text, supplier, company, currency=None):
             "po_title": old_po["po_title"] if old_po else template,
             "requires_rate": not old_po,
         }
+        # Cumulative variance is commercial history, not the outstanding balance
+        # of the specific open PO line that ERPNext will receive against.
+        if code in templates:
+            row["variance"] = round(row["previous_received"] + qty - row["po_qty"], 6)
         if code not in templates:
             row.update({"status": "Invalid Item", "message": "Item Code does not exist or is not accessible in ERPNext"})
         elif not candidates:
@@ -177,8 +181,6 @@ def _evaluate(text, supplier, company, currency=None):
                 row.update({"status": "No Available PO",
                             "message": "Historical PO rate will be used without linking the receipt."
                             if old_po else "No previous submitted PO; enter the purchase rate."})
-                if old_po:
-                    row["variance"] = round(qty, 6)
         elif len(candidates) > 1:
             row.update({"status": "Ambiguous", "message": "Multiple open PO lines match this variant/template"})
         else:
@@ -187,8 +189,15 @@ def _evaluate(text, supplier, company, currency=None):
                 row.update({"status": "Currency Mismatch",
                             "message": "Open PO currency differs from the Purchase Receipt currency."})
             else:
-                row["variance"] = round(qty - row["outstanding_qty"], 6)
-                row["status"] = "Variance" if abs(row["variance"]) > EPS else "Matched"
+                # Do not auto-approve an open PO mismatch merely because the
+                # cumulative variance happens to be zero (e.g. unlinked receipts).
+                po_balance_variance = round(qty - row["outstanding_qty"], 6)
+                row["status"] = (
+                    "Variance" if abs(row["variance"]) > EPS or abs(po_balance_variance) > EPS
+                    else "Matched"
+                )
+                if abs(row["variance"]) <= EPS and abs(po_balance_variance) > EPS:
+                    row["message"] = "Cumulative variance is zero, but the receipt differs from the open PO balance."
         result.append(row)
     return result, errors
 
@@ -380,4 +389,5 @@ def build_draft(text, supplier, company, decisions=None, currency=None, conversi
     target.supplier = supplier
     target.set_warehouse = warehouse
     return target.as_dict()
+
 
