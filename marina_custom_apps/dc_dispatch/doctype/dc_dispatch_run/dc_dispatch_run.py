@@ -431,6 +431,7 @@ def get_target_filter_options(
     drop=None,
     main_group=None,
     subgroup=None,
+    mood_board=None,
 ):
     from marina_custom_apps.dc_dispatch.services.metadata import get_target_filter_options
 
@@ -441,4 +442,5 @@ def get_target_filter_options(
         drop=drop,
         main_group=main_group,
         subgroup=subgroup,
+        mood_board=mood_board,
     )
