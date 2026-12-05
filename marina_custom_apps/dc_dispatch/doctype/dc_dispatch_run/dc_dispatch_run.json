@@ -36,6 +36,7 @@
     "collection",
     "drop",
     "subgroup",
+    "mood_board",
     "advanced_filters_section",
     "item_filters",
     "loaded_items_section",
@@ -250,6 +251,12 @@
       "fieldname": "subgroup",
       "fieldtype": "Select",
       "label": "Item Subgroup"
+    },
+    {
+      "description": "Optional target-only filter using the Item Template Colour Theme (Mood Board). Leave blank to include all themes.",
+      "fieldname": "mood_board",
+      "fieldtype": "Select",
+      "label": "Mood Board"
     },
     {
       "fieldname": "advanced_filters_section",
