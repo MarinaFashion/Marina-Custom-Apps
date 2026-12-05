@@ -10,7 +10,7 @@ const START_PROPOSAL_JOB_METHOD =
     "marina_custom_apps.dc_dispatch.services.planning_guard_service.start_proposal_calculation";
 const BACKGROUND_STATUS_METHOD =
     "marina_custom_apps.dc_dispatch.services.background_service.get_background_status";
-const TARGET_FILTER_FIELDS = ["item_year", "season", "collection", "drop", "main_group", "subgroup"];
+const TARGET_FILTER_FIELDS = ["item_year", "season", "collection", "drop", "main_group", "subgroup", "mood_board"];
 
 frappe.ui.form.on("DC Dispatch Run", {
     onload(frm) {
@@ -150,6 +150,7 @@ frappe.ui.form.on("DC Dispatch Run", {
     drop(frm) { reload_target_filters(frm); },
     main_group(frm) { reload_target_filters(frm); },
     subgroup(frm) { reload_target_filters(frm); },
+    mood_board(frm) { reload_target_filters(frm); },
 });
 
 frappe.ui.form.on("DC Dispatch Reference Field", {
