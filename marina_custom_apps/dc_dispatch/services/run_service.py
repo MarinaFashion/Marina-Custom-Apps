@@ -452,6 +452,7 @@ def assert_stock_snapshot(run):
 
 
 def assert_calculation_inputs_unchanged(run):
+    _validate_target_mood_board(run)
     if not run.calculation_input_hash or run.calculation_input_hash != _calculation_input_hash(run):
         frappe.throw(_("Run criteria changed after calculation. Recalculate the proposal before continuing."))
 
@@ -612,7 +613,30 @@ def _validate_related_set_members(run, settings):
             )
 
 
+def _validate_target_mood_board(run):
+    """Require loaded templates to belong to the selected target Mood Board."""
+    mood_board = getattr(run, "mood_board", None)
+    if not mood_board or not run.items:
+        return
+    validate_configured_field("Item", "colour_theme", ALLOWED_FIELDTYPES)
+    templates = {row.item_template for row in run.items}
+    matching = set(frappe.get_all(
+        "Item",
+        filters={"name": ["in", sorted(templates)], "colour_theme": mood_board},
+        pluck="name",
+        limit_page_length=0,
+    ))
+    mismatched = sorted(templates - matching)
+    if mismatched:
+        frappe.throw(
+            _("Loaded items do not match Mood Board {0}. Reload Target Items before calculating: {1}").format(
+                mood_board, ", ".join(mismatched[:50])
+            )
+        )
+
+
 def _validate_reference_fields(run):
+    _validate_target_mood_board(run)
     allowed = item_field_map()
     settings = frappe.get_single("DC Dispatch Settings")
     for row in run.reference_fields:
@@ -791,6 +815,9 @@ def _calculation_input_hash(run):
             for row in sorted(run.store_rules, key=lambda value: value.idx)
         ],
     }
+    # Preserve pre-upgrade proposal hashes when the optional filter is blank.
+    if getattr(run, "mood_board", None):
+        payload["target_filters"].append(str(run.mood_board))
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
