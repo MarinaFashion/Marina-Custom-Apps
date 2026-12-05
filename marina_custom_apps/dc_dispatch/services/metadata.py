@@ -46,6 +46,7 @@ STANDARD_TARGET_FILTER_FIELDS = {
     "season": "season",
     "collection": "collection",
     "drop": "custom_drop",
+    "mood_board": "colour_theme",
 }
 
 
@@ -93,6 +94,7 @@ def get_target_filter_options(
     drop=None,
     main_group=None,
     subgroup=None,
+    mood_board=None,
 ):
     """Return mutually cascading options from values used by Item Templates.
 
@@ -124,6 +126,7 @@ def get_target_filter_options(
         "drop": drop,
         "main_group": main_group,
         "subgroup": subgroup,
+        "mood_board": mood_board,
     }
     query_fields = sorted({fieldname for fieldname in resolved_fieldnames.values() if fieldname})
     rows = []
@@ -181,4 +184,5 @@ def _target_filter_label(fieldname):
         "drop": _("Drop / Batch"),
         "main_group": _("Main Group"),
         "subgroup": _("Item Subgroup"),
+        "mood_board": _("Mood Board"),
     }.get(fieldname, fieldname)
