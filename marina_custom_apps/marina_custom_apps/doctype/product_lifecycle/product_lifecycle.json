@@ -1,0 +1,527 @@
+{
+  "doctype": "DocType",
+  "name": "Product Lifecycle",
+  "module": "Marina Custom Apps",
+  "engine": "InnoDB",
+  "field_order": [
+    "layout_overview_tab",
+    "layout_identity",
+    "model_code",
+    "item_template",
+    "design_code",
+    "mood_board",
+    "layout_season",
+    "collection",
+    "drop",
+    "first_drop_date",
+    "prelaunch_opens_on",
+    "layout_price",
+    "approved_price_sar",
+    "currency",
+    "layout_price_reference",
+    "approved_price_reference",
+    "price_effective_date",
+    "layout_classification_tab",
+    "item_intelligence_section",
+    "classification_product_type",
+    "classification_product_subfamily",
+    "classification_silhouette",
+    "classification_garment_length",
+    "classification_hem_slit",
+    "layout_construction_details",
+    "classification_sleeve_length",
+    "classification_sleeve_shape",
+    "classification_neckline",
+    "classification_back_shoulder",
+    "classification_waistline",
+    "layout_fit_details",
+    "classification_fit",
+    "classification_fit_adjustability",
+    "classification_trouser_rise",
+    "classification_trouser_leg",
+    "classification_construction",
+    "layout_positioning",
+    "classification_customer_positioning",
+    "classification_product_role",
+    "classification_design_novelty",
+    "classification_set_components",
+    "classification_outfit_dependency",
+    "layout_occasions",
+    "classification_primary_occasion",
+    "classification_secondary_occasion",
+    "classification_occasion_hypothesis",
+    "classification_formality",
+    "layout_appearance",
+    "classification_color_family",
+    "classification_visual_color",
+    "classification_color_category",
+    "classification_pattern",
+    "layout_style",
+    "classification_aesthetic",
+    "classification_aesthetic_boldness",
+    "classification_design_details",
+    "layout_materials",
+    "classification_fabric",
+    "classification_fabric_composition",
+    "classification_lining",
+    "classification_transparency",
+    "layout_coverage",
+    "classification_coverage",
+    "layout_coverage_evidence",
+    "classification_coverage_evidence",
+    "layout_review_tab",
+    "layout_review",
+    "classification_confidence",
+    "classification_source_confidence",
+    "classification_source_review_flag",
+    "layout_review_notes",
+    "classification_source_review_note",
+    "classification_conflicts",
+    "layout_evidence_grid",
+    "evidence",
+    "layout_stages_tab",
+    "stages"
+  ],
+  "fields": [
+    {
+      "fieldname": "layout_overview_tab",
+      "fieldtype": "Tab Break",
+      "label": "Overview"
+    },
+    {
+      "fieldname": "layout_identity",
+      "fieldtype": "Section Break",
+      "label": "Model and Season"
+    },
+    {
+      "fieldname": "model_code",
+      "label": "Model Code",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "item_template",
+      "label": "Item Template",
+      "fieldtype": "Link",
+      "options": "Item",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "design_code",
+      "label": "Design Code",
+      "fieldtype": "Link",
+      "options": "Design Code"
+    },
+    {
+      "fieldname": "mood_board",
+      "label": "Mood Board",
+      "fieldtype": "Link",
+      "options": "Mood Board"
+    },
+    {
+      "fieldname": "layout_season",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "collection",
+      "label": "Collection",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_standard_filter": 1
+    },
+    {
+      "fieldname": "drop",
+      "label": "Drop",
+      "fieldtype": "Data",
+      "in_standard_filter": 1
+    },
+    {
+      "fieldname": "first_drop_date",
+      "label": "First Seasonal Drop",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "prelaunch_opens_on",
+      "label": "Pre-launch Opens On",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "layout_price",
+      "fieldtype": "Section Break",
+      "label": "Price Approval"
+    },
+    {
+      "fieldname": "approved_price_sar",
+      "label": "Approved Price (SAR)",
+      "fieldtype": "Currency",
+      "options": "currency",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "currency",
+      "label": "Currency",
+      "fieldtype": "Link",
+      "options": "Currency",
+      "default": "SAR",
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "layout_price_reference",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "approved_price_reference",
+      "label": "Price Approval Reference",
+      "fieldtype": "Data",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "price_effective_date",
+      "label": "Approved Price Effective Date",
+      "fieldtype": "Date",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "layout_classification_tab",
+      "fieldtype": "Tab Break",
+      "label": "Classification"
+    },
+    {
+      "fieldname": "item_intelligence_section",
+      "label": "Garment Construction",
+      "fieldtype": "Section Break",
+      "description": "Use the Classification stage and dated Evidence rows to record review. Values describe this model. Use Unknown or Not applicable where appropriate."
+    },
+    {
+      "fieldname": "classification_product_type",
+      "label": "Product Type",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_product_subfamily",
+      "label": "Product Subfamily",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_silhouette",
+      "label": "Silhouette",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: A-line, Boxy, Column, Fit and flare, Fitted, Flared, Loose / Relaxed, Mermaid, Peplum, Regular, Shift, Straight, Tailored, Tapered, Wide leg, Wrap, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_garment_length",
+      "label": "Garment Length",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Above knee, Ankle, Asymmetric, Crop, Full length, Hip, Knee, Maxi, Midi, Mixed / uncertain, Mixed length, Waist, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_hem_slit",
+      "label": "Hem / Slit",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_construction_details",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_sleeve_length",
+      "label": "Sleeve Length",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Asymmetric, Cape, Elbow / 3/4, Halter, Long, Off shoulder, Short, Sleeveless, Strapless, Straps, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_sleeve_shape",
+      "label": "Sleeve Shape",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_neckline",
+      "label": "Neckline",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Asymmetric, Boat, Collared, Cowl, Halter, High neck, Lapel, Off shoulder, Open front, Round, Scoop, Square, Straight, Strapless, Sweetheart, V-neck, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_back_shoulder",
+      "label": "Back / Shoulder",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_waistline",
+      "label": "Waistline",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_fit_details",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_fit",
+      "label": "Fit",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_fit_adjustability",
+      "label": "Fit Adjustability",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_trouser_rise",
+      "label": "Trouser Rise",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_trouser_leg",
+      "label": "Trouser Leg",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_construction",
+      "label": "Construction",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_positioning",
+      "fieldtype": "Section Break",
+      "label": "Commercial Positioning"
+    },
+    {
+      "fieldname": "classification_customer_positioning",
+      "label": "Age / Customer Positioning",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_product_role",
+      "label": "Product Role",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_design_novelty",
+      "label": "Design Novelty",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_set_components",
+      "label": "Set Components",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_outfit_dependency",
+      "label": "Outfit Dependency",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_occasions",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_primary_occasion",
+      "label": "Primary Occasion",
+      "fieldtype": "Data",
+      "description": "Merchandising or Item Card occasion. The workbook's visual hypothesis has its own field."
+    },
+    {
+      "fieldname": "classification_secondary_occasion",
+      "label": "Secondary Occasion",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_occasion_hypothesis",
+      "label": "Occasion Hypothesis",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Casual / Workwear, Day Occasion, Day Occasion / Event, Day Occasion / Workwear, Evening / Event, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_formality",
+      "label": "Formality",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_appearance",
+      "fieldtype": "Section Break",
+      "label": "Appearance and Materials"
+    },
+    {
+      "fieldname": "classification_color_family",
+      "label": "Color Family",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_visual_color",
+      "label": "Visual Color",
+      "fieldtype": "Data",
+      "description": "Approximate hue observed in the source image."
+    },
+    {
+      "fieldname": "classification_color_category",
+      "label": "Item Card Color Category",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_pattern",
+      "label": "Pattern Family",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Abstract, Check, Color block, Floral, Ornamental, Polka dot, Small motif, Solid, Stripe, Subtle texture, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "layout_style",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_aesthetic",
+      "label": "Style / Aesthetic",
+      "fieldtype": "Data",
+      "description": "Provisional visual judgment. The workbook's observed labels are examples for review."
+    },
+    {
+      "fieldname": "classification_aesthetic_boldness",
+      "label": "Item Card Style / Boldness",
+      "fieldtype": "Data",
+      "description": "Text observation for reconciliation with ERP dress_type. Keep separate from Garment Coverage."
+    },
+    {
+      "fieldname": "classification_design_details",
+      "label": "Design Details",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "layout_materials",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_fabric",
+      "label": "Fabric",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_fabric_composition",
+      "label": "Fabric Composition",
+      "fieldtype": "Small Text",
+      "description": "Use supplier-verified composition. Record Unknown when evidence is unavailable."
+    },
+    {
+      "fieldname": "classification_lining",
+      "label": "Lining",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_transparency",
+      "label": "Transparency",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_coverage",
+      "fieldtype": "Section Break",
+      "label": "Coverage"
+    },
+    {
+      "fieldname": "classification_coverage",
+      "label": "Garment Coverage",
+      "fieldtype": "Select",
+      "options": "Unknown\nNot applicable\nFull Coverage\nHigh Coverage\nModerate Coverage\nLow Coverage\nMinimal Coverage",
+      "default": "Unknown",
+      "description": "Assess garment coverage independently of its aesthetic."
+    },
+    {
+      "fieldname": "layout_coverage_evidence",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_coverage_evidence",
+      "label": "Coverage Evidence",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "layout_review_tab",
+      "fieldtype": "Tab Break",
+      "label": "Review and Evidence"
+    },
+    {
+      "fieldname": "layout_review",
+      "fieldtype": "Section Break",
+      "label": "Classification Review"
+    },
+    {
+      "fieldname": "classification_confidence",
+      "label": "Classification Confidence (%)",
+      "fieldtype": "Int",
+      "description": "Use 1 to 100 for assessed confidence. Leave blank or use 0 if unassessed."
+    },
+    {
+      "fieldname": "classification_source_confidence",
+      "label": "Source Confidence",
+      "fieldtype": "Select",
+      "options": "\nHigh\nMedium\nLow",
+      "description": "Original qualitative rating from the source. Lifecycle confidence can record a later assessment."
+    },
+    {
+      "fieldname": "classification_source_review_flag",
+      "label": "Source Review Flag",
+      "fieldtype": "Select",
+      "options": "\nReview\nReady for review",
+      "description": "Original source flag. Both values require merchandising review. Use the Classification stage for the review outcome."
+    },
+    {
+      "fieldname": "layout_review_notes",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "classification_source_review_note",
+      "label": "Source Review Note",
+      "fieldtype": "Small Text",
+      "description": "Original source review note."
+    },
+    {
+      "fieldname": "classification_conflicts",
+      "label": "Item Card Conflicts",
+      "fieldtype": "Small Text",
+      "read_only": 1,
+      "description": "Differing populated values at the last save. Review these against the linked Item Card."
+    },
+    {
+      "fieldname": "layout_evidence_grid",
+      "fieldtype": "Section Break",
+      "label": "Evidence Records"
+    },
+    {
+      "fieldname": "evidence",
+      "label": "Evidence",
+      "fieldtype": "Table",
+      "options": "Product Lifecycle Evidence"
+    },
+    {
+      "fieldname": "layout_stages_tab",
+      "fieldtype": "Tab Break",
+      "label": "Stages"
+    },
+    {
+      "fieldname": "stages",
+      "label": "Stages",
+      "fieldtype": "Table",
+      "options": "Product Lifecycle Stage"
+    }
+  ],
+  "autoname": "field:model_code",
+  "allow_rename": 0,
+  "track_changes": 1,
+  "search_fields": "model_code,item_template,collection,drop",
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "report": 1
+    },
+    {
+      "role": "System Manager",
+      "permlevel": 1,
+      "read": 1,
+      "write": 1
+    }
+  ]
+}
