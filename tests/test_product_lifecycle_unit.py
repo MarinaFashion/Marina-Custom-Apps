@@ -8,6 +8,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
+from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.classification import COVERAGE_OPTIONS
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.policy import (
     DEPENDENCIES, STATUSES, validate_stage,
 )
@@ -141,6 +142,59 @@ class DeskControllerContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exact model code"):
             self.model.validate()
 
+    def test_classification_can_be_recorded_before_item_creation(self):
+        self.model.before_validate()
+        stage = next(row for row in self.model.stages if row.stage == "Classification")
+        stage.status = "Recorded"
+        self.model.classification_coverage = "Full Coverage"
+        self.model.classification_aesthetic = "Bold"
+        self.model.classification_confidence = 80
+        self.model.evidence.append(SimpleNamespace(
+            stage="Classification", source_date=date(2026, 12, 9),
+            reference_doctype=None, reference_name=None, external_reference="Design review ID",
+        ))
+        self.model.validate()
+        self.assertEqual(self.model.classification_coverage, "Full Coverage")
+        self.assertEqual(self.model.classification_aesthetic, "Bold")
+        self.assertEqual(self.model.classification_conflicts, "")
+        self.assertIsNone(self.model.item_template)
+
+    def test_coverage_and_confidence_are_validated_on_save(self):
+        self.model.before_validate()
+        for coverage in COVERAGE_OPTIONS:
+            self.model.classification_coverage = coverage
+            self.model.validate()
+        self.model.classification_coverage = "Edgy"
+        with self.assertRaisesRegex(ValueError, "approved Garment Coverage"):
+            self.model.validate()
+        self.model.classification_coverage = "Unknown"
+        self.model.classification_confidence = 101
+        with self.assertRaisesRegex(ValueError, "between 0 and 100"):
+            self.model.validate()
+
+    def test_item_card_conflicts_are_computed_without_writes(self):
+        self.model.before_validate()
+        self.model.item_template = self.model.model_code
+        self.model.classification_garment_length = "Maxi"
+        self.model.classification_primary_occasion = " occasion   wear "
+        self.model.classification_fabric = "Not applicable"
+        self.model.classification_neckline = "Square"
+        card = {"custom_item_length": "Midi", "custom_occasion": "Occasion Wear",
+                "custom_fabric": "Satin", "custom_neckline": "Round"}
+        self.frappe.get_doc = lambda *args: SimpleNamespace(
+            has_variants=1, variant_of=None, item_code=self.model.model_code,
+            check_permission=lambda permission: None, get=card.get,
+            meta=SimpleNamespace(get_field=lambda name: SimpleNamespace(
+                permlevel=int(name == "custom_neckline")
+            )),
+        )
+        self.model.validate()
+        self.assertEqual(self.model.classification_conflicts, "Garment Length")
+        self.assertEqual(card["custom_item_length"], "Midi")
+        self.model.classification_garment_length = "Midi"
+        self.model.validate()
+        self.assertEqual(self.model.classification_conflicts, "")
+
     def test_form_schema_matches_controller(self):
         parent = Path(__file__).parents[1] / "marina_custom_apps/marina_custom_apps/doctype"
         form = json.loads((parent / "product_lifecycle/product_lifecycle.json").read_text())
@@ -149,6 +203,8 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(form["autoname"], "field:model_code")
         self.assertEqual(fields["item_template"].get("reqd", 0), 0)
         self.assertEqual(fields["approved_price_sar"]["permlevel"], 1)
+        self.assertEqual(fields["classification_coverage"]["options"].splitlines(), list(COVERAGE_OPTIONS))
+        self.assertEqual(fields["classification_conflicts"]["read_only"], 1)
         self.assertEqual(set(r["role"] for r in form["permissions"]), {"System Manager"})
         options = {r["fieldname"]: r.get("options") for r in stage["fields"]}
         self.assertEqual(options["stage"].splitlines(), list(DEPENDENCIES))

@@ -16,6 +16,38 @@
     "currency",
     "approved_price_reference",
     "price_effective_date",
+    "item_intelligence_section",
+    "classification_customer_positioning",
+    "classification_product_type",
+    "classification_product_subfamily",
+    "classification_garment_length",
+    "classification_sleeve_length",
+    "classification_sleeve_shape",
+    "classification_aesthetic",
+    "classification_primary_occasion",
+    "classification_secondary_occasion",
+    "classification_fabric",
+    "classification_neckline",
+    "classification_color_family",
+    "classification_fit",
+    "classification_silhouette",
+    "classification_waistline",
+    "classification_hem_slit",
+    "classification_back_shoulder",
+    "classification_transparency",
+    "classification_lining",
+    "classification_formality",
+    "classification_construction",
+    "classification_set_components",
+    "classification_product_role",
+    "classification_design_novelty",
+    "classification_trouser_rise",
+    "classification_trouser_leg",
+    "classification_outfit_dependency",
+    "classification_fit_adjustability",
+    "classification_coverage",
+    "classification_confidence",
+    "classification_conflicts",
     "stages",
     "evidence"
   ],
@@ -99,6 +131,173 @@
       "label": "Approved Price Effective Date",
       "fieldtype": "Date",
       "permlevel": 1
+    },
+    {
+      "fieldname": "item_intelligence_section",
+      "label": "Item Intelligence & Classification",
+      "fieldtype": "Section Break",
+      "description": "Use the Classification stage and dated Evidence rows to record review. Values describe this model. Use Unknown or Not applicable where appropriate."
+    },
+    {
+      "fieldname": "classification_customer_positioning",
+      "label": "Age / Customer Positioning",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_product_type",
+      "label": "Product Type",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_product_subfamily",
+      "label": "Product Subfamily",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_garment_length",
+      "label": "Garment Length",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_sleeve_length",
+      "label": "Sleeve Length",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_sleeve_shape",
+      "label": "Sleeve Shape",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_aesthetic",
+      "label": "Style / Aesthetic",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_primary_occasion",
+      "label": "Primary Occasion",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_secondary_occasion",
+      "label": "Secondary Occasion",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_fabric",
+      "label": "Fabric",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_neckline",
+      "label": "Neckline",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_color_family",
+      "label": "Color Family",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_fit",
+      "label": "Fit",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_silhouette",
+      "label": "Silhouette",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_waistline",
+      "label": "Waistline",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_hem_slit",
+      "label": "Hem / Slit",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_back_shoulder",
+      "label": "Back / Shoulder",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_transparency",
+      "label": "Transparency",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_lining",
+      "label": "Lining",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_formality",
+      "label": "Formality",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_construction",
+      "label": "Construction",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_set_components",
+      "label": "Set Components",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_product_role",
+      "label": "Product Role",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_design_novelty",
+      "label": "Design Novelty",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_trouser_rise",
+      "label": "Trouser Rise",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_trouser_leg",
+      "label": "Trouser Leg",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_outfit_dependency",
+      "label": "Outfit Dependency",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_fit_adjustability",
+      "label": "Fit Adjustability",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_coverage",
+      "label": "Garment Coverage",
+      "fieldtype": "Select",
+      "options": "Unknown\nNot applicable\nFull Coverage\nHigh Coverage\nModerate Coverage\nLow Coverage\nMinimal Coverage",
+      "default": "Unknown",
+      "description": "Assess garment coverage independently of its aesthetic."
+    },
+    {
+      "fieldname": "classification_confidence",
+      "label": "Classification Confidence (%)",
+      "fieldtype": "Int",
+      "description": "Use 1 to 100 for assessed confidence. Leave blank or use 0 if unassessed."
+    },
+    {
+      "fieldname": "classification_conflicts",
+      "label": "Item Card Conflicts",
+      "fieldtype": "Small Text",
+      "read_only": 1,
+      "description": "Differing populated values at the last save. Review these against the linked Item Card."
     },
     {
       "fieldname": "stages",

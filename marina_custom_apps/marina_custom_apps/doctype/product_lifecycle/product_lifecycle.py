@@ -6,6 +6,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
+from .classification import COVERAGE_OPTIONS, item_card_conflicts
 from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, validate_stage
 
 
@@ -28,11 +29,20 @@ class ProductLifecycle(Document):
             frappe.throw("Product Lifecycle approval currency must be SAR.")
         if (self.get("name") and self.name != self.model_code) or (previous and previous.model_code != self.model_code):
             frappe.throw("Model Code cannot be changed.")
+        item = None
         if self.item_template:
             item = frappe.get_doc("Item", self.item_template)
             item.check_permission("read")
             if not item.has_variants or item.variant_of or item.item_code != self.model_code:
                 frappe.throw("Item Template must be the ERP template for this exact model code.")
+        coverage = self.get("classification_coverage") or "Unknown"
+        if coverage not in COVERAGE_OPTIONS:
+            frappe.throw("Choose an approved Garment Coverage value.")
+        self.classification_coverage = coverage
+        confidence = self.get("classification_confidence") or 0
+        if not 0 <= confidence <= 100:
+            frappe.throw("Classification Confidence must be between 0 and 100.")
+        self.classification_conflicts = item_card_conflicts(self, item)
         if self.design_code and self.mood_board:
             design = frappe.get_doc("Design Code", self.design_code)
             design.check_permission("read")
