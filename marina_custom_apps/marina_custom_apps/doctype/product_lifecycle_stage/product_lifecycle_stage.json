@@ -1,0 +1,52 @@
+{
+  "doctype": "DocType",
+  "name": "Product Lifecycle Stage",
+  "module": "Marina Custom Apps",
+  "engine": "InnoDB",
+  "field_order": [
+    "stage",
+    "status",
+    "exception_reason",
+    "reviewed_by",
+    "reviewed_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "stage",
+      "label": "Stage",
+      "fieldtype": "Select",
+      "options": "PO Intake\nInitial ME-QR\nQR Handoff\nClassification\nERP Item\nERP PO\nProduction\nSamples\nPhotography\nShipping Documents\nPhysical Receipt\nPurchase Invoice\nLanded Cost\nApproved Price\nMagento Data\nERP Price Upload\nMagento Catalog\nMagento Price Upload\nFinal QR Redirect\nDistribution\nDisplay",
+      "reqd": 1,
+      "read_only": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "options": "Unknown\nRecorded\nVerified\nBlocked\nNot applicable",
+      "default": "Unknown",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "exception_reason",
+      "label": "Exception or Decision Reason",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "reviewed_by",
+      "label": "Reviewed By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "reviewed_at",
+      "label": "Reviewed At",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    }
+  ],
+  "istable": 1
+}

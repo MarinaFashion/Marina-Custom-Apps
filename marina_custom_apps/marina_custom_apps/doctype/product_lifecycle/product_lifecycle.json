@@ -1,0 +1,135 @@
+{
+  "doctype": "DocType",
+  "name": "Product Lifecycle",
+  "module": "Marina Custom Apps",
+  "engine": "InnoDB",
+  "field_order": [
+    "model_code",
+    "item_template",
+    "design_code",
+    "mood_board",
+    "collection",
+    "drop",
+    "first_drop_date",
+    "prelaunch_opens_on",
+    "approved_price_sar",
+    "currency",
+    "approved_price_reference",
+    "price_effective_date",
+    "stages",
+    "evidence"
+  ],
+  "fields": [
+    {
+      "fieldname": "model_code",
+      "label": "Model Code",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "item_template",
+      "label": "Item Template",
+      "fieldtype": "Link",
+      "options": "Item",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "design_code",
+      "label": "Design Code",
+      "fieldtype": "Link",
+      "options": "Design Code"
+    },
+    {
+      "fieldname": "mood_board",
+      "label": "Mood Board",
+      "fieldtype": "Link",
+      "options": "Mood Board"
+    },
+    {
+      "fieldname": "collection",
+      "label": "Collection",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_standard_filter": 1
+    },
+    {
+      "fieldname": "drop",
+      "label": "Drop",
+      "fieldtype": "Data",
+      "in_standard_filter": 1
+    },
+    {
+      "fieldname": "first_drop_date",
+      "label": "First Seasonal Drop",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "prelaunch_opens_on",
+      "label": "Pre-launch Opens On",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "approved_price_sar",
+      "label": "Approved Price (SAR)",
+      "fieldtype": "Currency",
+      "options": "currency",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "currency",
+      "label": "Currency",
+      "fieldtype": "Link",
+      "options": "Currency",
+      "default": "SAR",
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "approved_price_reference",
+      "label": "Price Approval Reference",
+      "fieldtype": "Data",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "price_effective_date",
+      "label": "Approved Price Effective Date",
+      "fieldtype": "Date",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "stages",
+      "label": "Stages",
+      "fieldtype": "Table",
+      "options": "Product Lifecycle Stage"
+    },
+    {
+      "fieldname": "evidence",
+      "label": "Evidence",
+      "fieldtype": "Table",
+      "options": "Product Lifecycle Evidence"
+    }
+  ],
+  "autoname": "field:model_code",
+  "allow_rename": 0,
+  "track_changes": 1,
+  "search_fields": "model_code,item_template,collection,drop",
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "report": 1
+    },
+    {
+      "role": "System Manager",
+      "permlevel": 1,
+      "read": 1,
+      "write": 1
+    }
+  ]
+}
