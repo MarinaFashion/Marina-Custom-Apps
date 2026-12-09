@@ -11,6 +11,7 @@ from unittest.mock import patch
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.classification import (
     COVERAGE_OPTIONS, WORKBOOK_OPTIONS,
 )
+from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.image import lifecycle_image
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.policy import (
     DEPENDENCIES, STATUSES, validate_stage,
 )
@@ -231,6 +232,38 @@ class DeskControllerContract(unittest.TestCase):
         self.model.classification_neckline = "High neck"
         self.model.validate()
 
+    def test_image_view_reference_prefers_item_without_overwriting_attachment(self):
+        self.model.before_validate()
+        self.model.item_template = self.model.model_code
+        self.model.classification_photo = "/private/files/fallback.jpg"
+        item = {"image": "https://images.example/item.jpg"}
+        image_field = SimpleNamespace(permlevel=0)
+        self.frappe.get_doc = lambda *args: SimpleNamespace(
+            has_variants=1, variant_of=None, item_code=self.model.model_code,
+            check_permission=lambda permission: None, get=item.get,
+            meta=SimpleNamespace(get_field=lambda name: image_field),
+            has_permlevel_access_to=lambda name: False,
+        )
+        self.model.validate()
+        self.assertEqual(self.model.classification_image, item["image"])
+        image_field.permlevel = 1
+        self.model.validate()
+        self.assertEqual(self.model.classification_image, "/private/files/fallback.jpg")
+        self.model.item_template = None
+        self.model.validate()
+        self.assertEqual(self.model.classification_image, "/private/files/fallback.jpg")
+        self.model.classification_photo = None
+        self.model.validate()
+        self.assertEqual(self.model.classification_image, "")
+
+    def test_native_image_reference_rejects_unsafe_sources(self):
+        for url in ("javascript:invalid", "//untrusted.example/file.jpg", "/files/%2e%2e/api/method",
+                    "https://user:password@images.example/file.jpg", 'https://images.example/a"b.jpg'):
+            with self.subTest(url=url):
+                self.assertEqual(lifecycle_image(url, "/files/fallback.jpg"), "/files/fallback.jpg")
+        self.assertEqual(lifecycle_image(None, "https://images.example/remote.jpg"), "")
+        self.assertEqual(lifecycle_image("/files/Portrait Image.jpg", None), "/files/Portrait Image.jpg")
+
     def test_form_schema_matches_controller(self):
         parent = Path(__file__).parents[1] / "marina_custom_apps/marina_custom_apps/doctype"
         form = json.loads((parent / "product_lifecycle/product_lifecycle.json").read_text())
@@ -251,6 +284,10 @@ class DeskControllerContract(unittest.TestCase):
                 self.assertEqual(field["options"].split("\n"), ["", *allowed, "Unknown", "Not applicable"])
         self.assertEqual(fields["classification_photo"]["fieldtype"], "Attach Image")
         self.assertEqual(fields["classification_photo_preview"]["fieldtype"], "HTML")
+        self.assertEqual(form["image_field"], "classification_image")
+        self.assertEqual(fields[form["image_field"]]["fieldtype"], "Attach Image")
+        self.assertEqual(fields[form["image_field"]]["read_only"], 1)
+        self.assertEqual(form["field_order"], list(fields))
         self.assertEqual(set(r["role"] for r in form["permissions"]), {"System Manager"})
         options = {r["fieldname"]: r.get("options") for r in stage["fields"]}
         self.assertEqual(options["stage"].splitlines(), list(DEPENDENCIES))

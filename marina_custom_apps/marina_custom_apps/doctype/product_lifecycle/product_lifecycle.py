@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from .classification import COVERAGE_OPTIONS, WORKBOOK_OPTIONS, item_card_conflicts
+from .image import lifecycle_image
 from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, validate_stage
 
 
@@ -52,6 +53,12 @@ class ProductLifecycle(Document):
             if value not in options:
                 frappe.throw(f"Choose a workbook dictionary value for {key.replace('_', ' ')}.")
         self.classification_conflicts = item_card_conflicts(self, item)
+        item_image = None
+        if item:
+            field = item.meta.get_field("image")
+            if field and (not field.permlevel or item.has_permlevel_access_to("image")):
+                item_image = item.get("image")
+        self.classification_image = lifecycle_image(item_image, self.get("classification_photo"))
         if self.design_code and self.mood_board:
             design = frappe.get_doc("Design Code", self.design_code)
             design.check_permission("read")

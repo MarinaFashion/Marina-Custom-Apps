@@ -69,6 +69,7 @@
     "layout_photo_heading",
     "classification_photo_preview",
     "classification_photo",
+    "classification_image",
     "layout_review_tab",
     "layout_review",
     "classification_confidence",
@@ -437,6 +438,14 @@
       "description": "Attach a photo for a model without an Item image."
     },
     {
+      "fieldname": "classification_image",
+      "label": "Image View Photograph",
+      "fieldtype": "Attach Image",
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
       "fieldname": "layout_review_tab",
       "fieldtype": "Tab Break",
       "label": "Review and Evidence"
@@ -505,6 +514,7 @@
     }
   ],
   "autoname": "field:model_code",
+  "image_field": "classification_image",
   "allow_rename": 0,
   "track_changes": 1,
   "search_fields": "model_code,item_template,collection,drop",

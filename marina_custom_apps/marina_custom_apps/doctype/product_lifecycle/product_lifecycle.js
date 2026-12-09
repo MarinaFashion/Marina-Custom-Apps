@@ -9,6 +9,11 @@ frappe.ui.form.on("Product Lifecycle", {
                 field.df.ignore_validation = true;
             }
         }
+        frm.page?.sidebar?.find(".sidebar-image").css({
+            objectFit: "contain",
+            objectPosition: "center",
+            backgroundColor: "white",
+        });
         return render_model_photo(frm);
     },
     item_template: render_model_photo,
