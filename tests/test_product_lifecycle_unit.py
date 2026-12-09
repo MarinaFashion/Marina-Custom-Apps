@@ -241,6 +241,16 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(fields["approved_price_sar"]["permlevel"], 1)
         self.assertEqual(fields["classification_coverage"]["options"].splitlines(), list(COVERAGE_OPTIONS))
         self.assertEqual(fields["classification_conflicts"]["read_only"], 1)
+        for key, allowed in WORKBOOK_OPTIONS.items():
+            field = fields[f"classification_{key}"]
+            if key in {"source_confidence", "source_review_flag"}:
+                self.assertEqual(field["fieldtype"], "Select")
+                self.assertEqual(field["options"].split("\n"), ["", *allowed])
+            else:
+                self.assertEqual(field["fieldtype"], "Autocomplete")
+                self.assertEqual(field["options"].split("\n"), ["", *allowed, "Unknown", "Not applicable"])
+        self.assertEqual(fields["classification_photo"]["fieldtype"], "Attach Image")
+        self.assertEqual(fields["classification_photo_preview"]["fieldtype"], "HTML")
         self.assertEqual(set(r["role"] for r in form["permissions"]), {"System Manager"})
         options = {r["fieldname"]: r.get("options") for r in stage["fields"]}
         self.assertEqual(options["stage"].splitlines(), list(DEPENDENCIES))
