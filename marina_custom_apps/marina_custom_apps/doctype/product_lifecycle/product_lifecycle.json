@@ -47,6 +47,17 @@
     "classification_fit_adjustability",
     "classification_coverage",
     "classification_confidence",
+    "classification_pattern",
+    "classification_occasion_hypothesis",
+    "classification_visual_color",
+    "classification_aesthetic_boldness",
+    "classification_color_category",
+    "classification_fabric_composition",
+    "classification_coverage_evidence",
+    "classification_design_details",
+    "classification_source_confidence",
+    "classification_source_review_flag",
+    "classification_source_review_note",
     "classification_conflicts",
     "stages",
     "evidence"
@@ -156,12 +167,14 @@
     {
       "fieldname": "classification_garment_length",
       "label": "Garment Length",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Above knee, Ankle, Asymmetric, Crop, Full length, Hip, Knee, Maxi, Midi, Mixed / uncertain, Mixed length, Waist, Unknown, Not applicable."
     },
     {
       "fieldname": "classification_sleeve_length",
       "label": "Sleeve Length",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Asymmetric, Cape, Elbow / 3/4, Halter, Long, Off shoulder, Short, Sleeveless, Strapless, Straps, Unknown, Not applicable."
     },
     {
       "fieldname": "classification_sleeve_shape",
@@ -171,12 +184,14 @@
     {
       "fieldname": "classification_aesthetic",
       "label": "Style / Aesthetic",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "description": "Provisional visual judgment. The workbook's observed labels are examples for review."
     },
     {
       "fieldname": "classification_primary_occasion",
       "label": "Primary Occasion",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "description": "Merchandising or Item Card occasion. The workbook's visual hypothesis has its own field."
     },
     {
       "fieldname": "classification_secondary_occasion",
@@ -191,7 +206,8 @@
     {
       "fieldname": "classification_neckline",
       "label": "Neckline",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Asymmetric, Boat, Collared, Cowl, Halter, High neck, Lapel, Off shoulder, Open front, Round, Scoop, Square, Straight, Strapless, Sweetheart, V-neck, Unknown, Not applicable."
     },
     {
       "fieldname": "classification_color_family",
@@ -206,7 +222,8 @@
     {
       "fieldname": "classification_silhouette",
       "label": "Silhouette",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: A-line, Boxy, Column, Fit and flare, Fitted, Flared, Loose / Relaxed, Mermaid, Peplum, Regular, Shift, Straight, Tailored, Tapered, Wide leg, Wrap, Unknown, Not applicable."
     },
     {
       "fieldname": "classification_waistline",
@@ -291,6 +308,71 @@
       "label": "Classification Confidence (%)",
       "fieldtype": "Int",
       "description": "Use 1 to 100 for assessed confidence. Leave blank or use 0 if unassessed."
+    },
+    {
+      "fieldname": "classification_pattern",
+      "label": "Pattern Family",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Abstract, Check, Color block, Floral, Ornamental, Polka dot, Small motif, Solid, Stripe, Subtle texture, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_occasion_hypothesis",
+      "label": "Occasion Hypothesis",
+      "fieldtype": "Data",
+      "description": "Workbook dictionary values: Casual / Workwear, Day Occasion, Day Occasion / Event, Day Occasion / Workwear, Evening / Event, Unknown, Not applicable."
+    },
+    {
+      "fieldname": "classification_visual_color",
+      "label": "Visual Color",
+      "fieldtype": "Data",
+      "description": "Approximate hue observed in the source image."
+    },
+    {
+      "fieldname": "classification_aesthetic_boldness",
+      "label": "Item Card Style / Boldness",
+      "fieldtype": "Data",
+      "description": "Text observation for reconciliation with ERP dress_type. Keep separate from Garment Coverage."
+    },
+    {
+      "fieldname": "classification_color_category",
+      "label": "Item Card Color Category",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "classification_fabric_composition",
+      "label": "Fabric Composition",
+      "fieldtype": "Small Text",
+      "description": "Use supplier-verified composition. Record Unknown when evidence is unavailable."
+    },
+    {
+      "fieldname": "classification_coverage_evidence",
+      "label": "Coverage Evidence",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "classification_design_details",
+      "label": "Design Details",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "classification_source_confidence",
+      "label": "Source Confidence",
+      "fieldtype": "Select",
+      "options": "\nHigh\nMedium\nLow",
+      "description": "Original qualitative rating from the source. Lifecycle confidence can record a later assessment."
+    },
+    {
+      "fieldname": "classification_source_review_flag",
+      "label": "Source Review Flag",
+      "fieldtype": "Select",
+      "options": "\nReview\nReady for review",
+      "description": "Original source flag. Both values require merchandising review. Use the Classification stage for the review outcome."
+    },
+    {
+      "fieldname": "classification_source_review_note",
+      "label": "Source Review Note",
+      "fieldtype": "Small Text",
+      "description": "Original source review note."
     },
     {
       "fieldname": "classification_conflicts",

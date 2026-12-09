@@ -6,7 +6,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
-from .classification import COVERAGE_OPTIONS, item_card_conflicts
+from .classification import COVERAGE_OPTIONS, WORKBOOK_OPTIONS, item_card_conflicts
 from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, validate_stage
 
 
@@ -42,6 +42,15 @@ class ProductLifecycle(Document):
         confidence = self.get("classification_confidence") or 0
         if not 0 <= confidence <= 100:
             frappe.throw("Classification Confidence must be between 0 and 100.")
+        for key, options in WORKBOOK_OPTIONS.items():
+            fieldname = f"classification_{key}"
+            value = self.get(fieldname)
+            if not value or (previous and previous.get(fieldname) == value):
+                continue
+            if key not in {"source_confidence", "source_review_flag"} and value in {"Unknown", "Not applicable"}:
+                continue
+            if value not in options:
+                frappe.throw(f"Choose a workbook dictionary value for {key.replace('_', ' ')}.")
         self.classification_conflicts = item_card_conflicts(self, item)
         if self.design_code and self.mood_board:
             design = frappe.get_doc("Design Code", self.design_code)

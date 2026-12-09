@@ -8,7 +8,9 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
-from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.classification import COVERAGE_OPTIONS
+from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.classification import (
+    COVERAGE_OPTIONS, WORKBOOK_OPTIONS,
+)
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.policy import (
     DEPENDENCIES, STATUSES, validate_stage,
 )
@@ -148,6 +150,11 @@ class DeskControllerContract(unittest.TestCase):
         stage.status = "Recorded"
         self.model.classification_coverage = "Full Coverage"
         self.model.classification_aesthetic = "Bold"
+        self.model.classification_occasion_hypothesis = "Day Occasion / Event"
+        self.model.classification_pattern = "Floral"
+        self.model.classification_source_confidence = "Medium"
+        self.model.classification_source_review_flag = "Review"
+        self.model.classification_source_review_note = "Confirm the bodice from a second view."
         self.model.classification_confidence = 80
         self.model.evidence.append(SimpleNamespace(
             stage="Classification", source_date=date(2026, 12, 9),
@@ -156,6 +163,9 @@ class DeskControllerContract(unittest.TestCase):
         self.model.validate()
         self.assertEqual(self.model.classification_coverage, "Full Coverage")
         self.assertEqual(self.model.classification_aesthetic, "Bold")
+        self.assertEqual(self.model.classification_source_review_flag, "Review")
+        self.assertEqual(self.model.classification_source_review_note, "Confirm the bodice from a second view.")
+        self.assertEqual(stage.status, "Recorded")
         self.assertEqual(self.model.classification_conflicts, "")
         self.assertIsNone(self.model.item_template)
 
@@ -194,6 +204,32 @@ class DeskControllerContract(unittest.TestCase):
         self.model.classification_garment_length = "Midi"
         self.model.validate()
         self.assertEqual(self.model.classification_conflicts, "")
+        card["custom_item_length"] = "Mini"
+        self.model.classification_garment_length = "Above knee"
+        self.model.validate()
+        self.assertEqual(self.model.classification_conflicts, "")
+
+    def test_dictionary_values_are_enforced_for_new_observations(self):
+        self.model.before_validate()
+        for key, options in WORKBOOK_OPTIONS.items():
+            fieldname = f"classification_{key}"
+            for value in options:
+                setattr(self.model, fieldname, value)
+                self.model.validate()
+            setattr(self.model, fieldname, "Unrecognized")
+            with self.assertRaisesRegex(ValueError, key.replace("_", " ")):
+                self.model.validate()
+            setattr(self.model, fieldname, None)
+
+    def test_existing_free_text_remains_editable_without_data_migration(self):
+        self.model.before_validate()
+        self.model.classification_neckline = "Gathered neck (old note)"
+        previous = type(self.model)(stages=self.model.stages, model_code=self.model.model_code,
+                                    classification_neckline=self.model.classification_neckline)
+        self.model.get_doc_before_save = lambda: previous
+        self.model.validate()
+        self.model.classification_neckline = "High neck"
+        self.model.validate()
 
     def test_form_schema_matches_controller(self):
         parent = Path(__file__).parents[1] / "marina_custom_apps/marina_custom_apps/doctype"
