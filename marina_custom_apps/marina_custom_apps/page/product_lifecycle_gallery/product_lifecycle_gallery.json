@@ -1,0 +1,14 @@
+{
+  "doctype": "Page",
+  "name": "product-lifecycle-gallery",
+  "page_name": "product-lifecycle-gallery",
+  "module": "Marina Custom Apps",
+  "title": "Product Lifecycle Gallery",
+  "standard": "Yes",
+  "system_page": 0,
+  "roles": [
+    {
+      "role": "System Manager"
+    }
+  ]
+}
