@@ -90,6 +90,7 @@ class DeskControllerContract(unittest.TestCase):
 
         frappe = ModuleType("frappe")
         frappe.throw = throw
+        frappe.whitelist = lambda **kwargs: lambda fn: fn
         frappe.session = SimpleNamespace(user="desk-reviewer")
         doc = ModuleType("frappe.model.document")
         doc.Document = Document
@@ -108,7 +109,7 @@ class DeskControllerContract(unittest.TestCase):
             "marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.product_lifecycle"
         )
         self.model = module.ProductLifecycle(
-            model_code=" r27-c033-1a ", currency="SAR", collection="Ramadan",
+            model_code=" r27-c033-1a ", currency="SAR", intake_picture="/private/files/model.jpg",
             item_template=None, design_code=None, mood_board=None, prelaunch_opens_on=None,
             first_drop_date=None, approved_price_sar=None, approved_price_reference=None,
             stages=[], evidence=[],
@@ -122,6 +123,98 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(self.model.model_code, "R27-C033-1A")
         self.assertEqual(len(self.model.stages), len(DEPENDENCIES))
         self.assertTrue(all(r.status == "Unknown" for r in self.model.stages))
+        for field in ("collection", "item_year", "season", "planned_display_date",
+                      "original_planned_display_date", "quoted_unit_cost", "proposed_price_sar"):
+            self.assertIsNone(self.model.get(field), field)
+
+    def test_new_record_requires_picture_but_legacy_record_can_save(self):
+        self.model.before_validate()
+        self.model.intake_picture = None
+        with self.assertRaisesRegex(ValueError, "Model Picture"):
+            self.model.validate()
+        previous = type(self.model)(model_code=self.model.model_code, stages=self.model.stages)
+        self.model.get_doc_before_save = lambda: previous
+        self.model.validate()
+
+    def test_original_display_date_survives_replanning_and_does_not_backfill(self):
+        self.model.before_validate()
+        first = date(2027, 1, 15)
+        self.model.planned_display_date = first
+        self.model.validate()
+        self.assertIsNone(self.model.original_planned_display_date)
+        self.model.confirm_original_display_plan = 1
+        self.model.validate()
+        self.assertEqual(self.model.original_planned_display_date, first)
+        previous = type(self.model)(**vars(self.model))
+        self.model.get_doc_before_save = lambda: previous
+        self.model.planned_display_date = date(2027, 2, 1)
+        self.model.original_planned_display_date = date(2027, 2, 1)
+        self.model.validate()
+        self.assertEqual(self.model.original_planned_display_date, first)
+        self.assertIsNone(self.model.first_drop_date)
+
+    def test_china_handover_does_not_verify_saudi_receipt(self):
+        self.model.before_validate()
+        self.model.china_handover_date = date(2026, 12, 5)
+        self.model.china_handover_reference = "Shipping-agent receipt"
+        self.model.validate()
+        self.assertEqual(next(row.status for row in self.model.stages if row.stage == "Physical Receipt"), "Unknown")
+        self.assertEqual(self.model.evidence, [])
+
+    def test_launch_readiness_does_not_verify_display(self):
+        self.model.before_validate()
+        self.model.drop = "Drop 01"
+        self.model.planned_display_date = date(2027, 1, 15)
+        self.model.validate()
+        self.assertIn("Launch planning: Ready", self.model.intake_readiness)
+        self.assertEqual(next(row.status for row in self.model.stages if row.stage == "Display"), "Unknown")
+
+    def test_combined_sizes_unknown_labels_and_zero_quantity(self):
+        self.model.before_validate()
+        self.frappe.db = SimpleNamespace(exists=lambda *args: True)
+        self.frappe.get_cached_doc = lambda *args: SimpleNamespace(
+            get=lambda key: None,
+            item_attribute_values=[SimpleNamespace(attribute_value=value, get=lambda key: None)
+                                   for value in ("S/M", "34", "F")],
+        )
+        self.model.intake_sizes = [
+            type(self.model)(size="S/M", ordered_quantity=0),
+            type(self.model)(size="34"),
+            type(self.model)(source_size_label="Factory special", ordered_quantity="12"),
+        ]
+        self.model.validate()
+        self.assertEqual(self.model.intake_sizes[0].ordered_quantity, "0")
+        self.assertIsNone(self.model.intake_sizes[1].ordered_quantity)
+        self.assertIn("Confirmed size quantities", self.model.intake_readiness)
+        self.model.intake_sizes.append(type(self.model)(size="S/M"))
+        with self.assertRaisesRegex(ValueError, "only once"):
+            self.model.validate()
+        self.model.intake_sizes[-1].size = "Unknown Code"
+        with self.assertRaisesRegex(ValueError, "not active"):
+            self.model.validate()
+
+    def test_season_and_repeat_editions_do_not_change_exact_identity(self):
+        self.model.model_code = "S26-C044-1B"
+        self.model.intake_picture = "/files/model.jpg"
+        self.model.before_validate()
+        self.model.item_year = "2027"
+        self.model.season = "Ramadan"
+        self.model.validate()
+        previous = type(self.model)(**vars(self.model))
+        self.model.get_doc_before_save = lambda: previous
+        self.model.season = "Summer"
+        self.model.mood_board = "MB-SUMMER"
+        self.model.validate()
+        self.assertIsNone(self.model.design_code)
+        self.assertEqual(self.model.model_code, "S26-C044-1B")
+        self.model.model_code = "S26-C044-2B"
+        with self.assertRaisesRegex(ValueError, "cannot be changed"):
+            self.model.validate()
+        for code in ("S26-C044-2B", "S26-C044-1C"):
+            self.model.get_doc_before_save = lambda: None
+            self.model.model_code = code
+            self.model.validate()
+            self.assertEqual(self.model.model_code, code)
 
     def test_verified_intake_uses_server_review_identity(self):
         self.model.before_validate()
@@ -190,7 +283,8 @@ class DeskControllerContract(unittest.TestCase):
         self.model.classification_fabric = "Not applicable"
         self.model.classification_neckline = "Square"
         card = {"custom_item_length": "Midi", "custom_occasion": "Occasion Wear",
-                "custom_fabric": "Satin", "custom_neckline": "Round"}
+                "custom_fabric": "Satin", "custom_neckline": "Round",
+                "attributes": [SimpleNamespace(attribute="Size")]}
         self.frappe.get_doc = lambda *args: SimpleNamespace(
             has_variants=1, variant_of=None, item_code=self.model.model_code,
             check_permission=lambda permission: None, get=card.get,
@@ -237,6 +331,9 @@ class DeskControllerContract(unittest.TestCase):
         stage = json.loads((parent / "product_lifecycle_stage/product_lifecycle_stage.json").read_text())
         fields = {row["fieldname"]: row for row in form["fields"]}
         self.assertEqual(form["autoname"], "field:model_code")
+        self.assertEqual(form["field_order"], list(fields))
+        self.assertEqual(len(form["field_order"]), len(form["fields"]))
+        self.assertEqual([key for key, row in fields.items() if row.get("reqd")], ["model_code"])
         self.assertEqual(fields["item_template"].get("reqd", 0), 0)
         self.assertEqual(fields["approved_price_sar"]["permlevel"], 1)
         self.assertEqual(fields["classification_coverage"]["options"].splitlines(), list(COVERAGE_OPTIONS))

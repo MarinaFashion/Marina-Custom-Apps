@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from .classification import COVERAGE_OPTIONS, WORKBOOK_OPTIONS, item_card_conflicts
+from .intake import validate_intake
 from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, validate_stage
 
 
@@ -35,6 +36,10 @@ class ProductLifecycle(Document):
             item.check_permission("read")
             if not item.has_variants or item.variant_of or item.item_code != self.model_code:
                 frappe.throw("Item Template must be the ERP template for this exact model code.")
+            if not previous or previous.item_template != self.item_template:
+                attributes = [row.attribute for row in item.get("attributes") or []]
+                if attributes != ["Size"]:
+                    frappe.throw("A newly linked Item Template must use Size as its only variant attribute.")
         coverage = self.get("classification_coverage") or "Unknown"
         if coverage not in COVERAGE_OPTIONS:
             frappe.throw("Choose an approved Garment Coverage value.")
@@ -52,11 +57,7 @@ class ProductLifecycle(Document):
             if value not in options:
                 frappe.throw(f"Choose a workbook dictionary value for {key.replace('_', ' ')}.")
         self.classification_conflicts = item_card_conflicts(self, item)
-        if self.design_code and self.mood_board:
-            design = frappe.get_doc("Design Code", self.design_code)
-            design.check_permission("read")
-            if design.mood_board != self.mood_board:
-                frappe.throw("Mood Board must match the linked Design Code.")
+        validate_intake(self, previous)
 
         stage_rows = {row.stage: row for row in self.stages}
         if len(stage_rows) != len(self.stages) or stage_rows.keys() != DEPENDENCIES.keys():
