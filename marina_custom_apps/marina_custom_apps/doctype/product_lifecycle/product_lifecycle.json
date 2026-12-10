@@ -10,6 +10,7 @@
     "intake_picture",
     "item_template",
     "design_code",
+    "designer",
     "mood_board",
     "layout_season",
     "item_year",
@@ -153,8 +154,14 @@
     {
       "fieldname": "design_code",
       "label": "Design Code",
-      "fieldtype": "Link",
-      "options": "Design Code"
+      "fieldtype": "Data",
+      "description": "10 digits. Keep leading zeros."
+    },
+    {
+      "fieldname": "designer",
+      "label": "Designer",
+      "fieldtype": "Select",
+      "options": "\nRazan\nKahdeja\nYossra\nMr. Hares"
     },
     {
       "fieldname": "mood_board",

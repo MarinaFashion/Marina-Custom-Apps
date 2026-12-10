@@ -7,6 +7,8 @@ from frappe.utils import getdate
 
 
 YEAR = re.compile(r"[0-9]{4}")
+DESIGN_CODE = re.compile(r"[0-9]{10}")
+DESIGNERS = ("Razan", "Kahdeja", "Yossra", "Mr. Hares")
 QUANTITY = re.compile(r"[0-9]+")
 MONEY = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 PHOTO = re.compile(r"/(?:private/)?files/[^\\\r\n]+")
@@ -50,13 +52,19 @@ def validate_intake(doc, previous):
         doc.original_planned_display_date = getdate(doc.planned_display_date)
         doc.confirm_original_display_plan = 0
 
-    for fieldname in ("design_code", "mood_board"):
-        if not doc.get(fieldname) or (previous and previous.get(fieldname) == doc.get(fieldname)):
-            continue
+    code = doc.get("design_code")
+    if code not in (None, "") and (not previous or previous.get("design_code") != code):
+        if not isinstance(code, str) or not DESIGN_CODE.fullmatch(code):
+            frappe.throw("Design Code must contain exactly 10 digits (0–9).")
+    designer = doc.get("designer")
+    if designer not in (None, "", *DESIGNERS):
+        frappe.throw("Choose a Designer from the list or leave it blank.")
+
+    if doc.get("mood_board") and (not previous or previous.get("mood_board") != doc.mood_board):
         if not year or not doc.get("season") or (
             int(year) < 2027 or (year == "2027" and doc.season not in {"Summer", "Winter"})
         ):
-            frappe.throw("New Design Code and Mood Board links start with confirmed Summer 2027 intake.")
+            frappe.throw("New Mood Board links start with confirmed Summer 2027 intake.")
 
     for fieldname, label in (("quoted_unit_cost", "Quoted Unit Cost"), ("proposed_price_sar", "Proposed Price")):
         value = _number(doc.get(fieldname), MONEY, label)

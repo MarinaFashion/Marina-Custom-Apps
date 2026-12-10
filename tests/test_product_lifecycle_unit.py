@@ -137,6 +137,39 @@ class DeskControllerContract(unittest.TestCase):
         self.model.get_doc_before_save = lambda: previous
         self.model.validate()
 
+    def test_design_code_and_designer_validate_without_linking_or_season(self):
+        self.model.before_validate()
+        for code in (None, "", "0123456789", "1234567890"):
+            self.model.design_code = code
+            self.model.validate()
+            self.assertEqual(self.model.design_code, code)
+        for code in ("123456789", "12345678901", "A123456789", "١٢٣٤٥٦٧٨٩٠", "1234567890\n", 1234567890):
+            self.model.design_code = code
+            with self.assertRaisesRegex(ValueError, "exactly 10 digits"):
+                self.model.validate()
+        self.model.design_code = "0123456789"
+        for designer in (None, "", "Razan", "Kahdeja", "Yossra", "Mr. Hares"):
+            self.model.designer = designer
+            self.model.validate()
+            self.assertEqual(self.model.designer, designer)
+        self.model.designer = "Other"
+        with self.assertRaisesRegex(ValueError, "Choose a Designer"):
+            self.model.validate()
+
+    def test_invalid_historical_design_code_is_preserved_but_cannot_be_changed_to_another(self):
+        self.model.before_validate()
+        self.model.design_code = "LEGACY-001"
+        previous = type(self.model)(**vars(self.model))
+        self.model.get_doc_before_save = lambda: previous
+        self.model.validate()
+        self.assertEqual(self.model.design_code, "LEGACY-001")
+        self.model.design_code = "LEGACY-002"
+        with self.assertRaisesRegex(ValueError, "exactly 10 digits"):
+            self.model.validate()
+        self.model.design_code = "0123456789"
+        self.model.validate()
+        self.assertEqual(self.model.design_code, "0123456789")
+
     def test_original_display_date_survives_replanning_and_does_not_backfill(self):
         self.model.before_validate()
         first = date(2027, 1, 15)
@@ -343,6 +376,10 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(form["field_order"], list(fields))
         self.assertEqual(len(form["field_order"]), len(form["fields"]))
         self.assertEqual([key for key, row in fields.items() if row.get("reqd")], ["model_code"])
+        self.assertEqual(fields["design_code"]["fieldtype"], "Data")
+        self.assertNotIn("options", fields["design_code"])
+        self.assertEqual(fields["designer"]["fieldtype"], "Select")
+        self.assertEqual(fields["designer"]["options"].split("\n"), ["", "Razan", "Kahdeja", "Yossra", "Mr. Hares"])
         self.assertEqual(fields["item_template"].get("reqd", 0), 0)
         self.assertEqual(fields["approved_price_sar"]["permlevel"], 1)
         self.assertEqual(fields["classification_coverage"]["options"].splitlines(), list(COVERAGE_OPTIONS))
