@@ -1,0 +1,70 @@
+# Product Lifecycle PO Tracker mapping
+
+The 52 source columns produce 28 retained mappings and 24 retirements. Year and Season are separate authoritative fields. New intake requires Item Code and Image. Existing records may remain without an intake picture.
+
+| Column | Source header | Lifecycle field | Handling |
+| --- | --- | --- | --- |
+| 1 | 0 | Retired | Tracker index. |
+| 2 | Item Code | `model_code` |  |
+| 3 | Design Code | `design_code` |  |
+| 4 | Designer | `designer` |  |
+| 5 | PO Created | `po_created` | Saved indicator from matching submitted PO. |
+| 6 | Receiving | `receiving` | Saved indicator from linked submitted receipt or positive PO received quantity. |
+| 7 | Collection | `collection` |  |
+| 8 | Drop | `drop` |  |
+| 9 | Mood Board | `mood_board` |  |
+| 10 | Mood Board Seq | Retired | Legacy field hidden. |
+| 11 | Display date | `planned_display_date` | Per-model display schedule. Item List updates are a separate operation. |
+| 12 | Sequance | `order_sequence` |  |
+| 13 | Notes | Retired |  |
+| 14 | Related Set | `set_identifier` | Preserve exact Related Set for future Item handoff. |
+| 15 | Item Main Group | `operational_main_group` |  |
+| 16 | Family Rank | Retired |  |
+| 17 | Item Sub Group | `operational_subgroup` |  |
+| 18 | Color | `operational_color` |  |
+| 19 | Eng Description | `description_en` |  |
+| 20 | Description | `description_ar` |  |
+| 21 | Image | `intake_picture` | One active photograph. Replace when the shoot image is available. |
+| 22 | Shooting Image | Retired | Use the active Image field. |
+| 23 | Campaign Selection | Retired | Legacy field hidden. |
+| 24 | Check | Retired | Tracker helper. |
+| 25 | XS | Retired | Size lines belong to PO. |
+| 26 | S | Retired | Size lines belong to PO. |
+| 27 | M | Retired | Size lines belong to PO. |
+| 28 | L | Retired | Size lines belong to PO. |
+| 29 | XL | Retired | Size lines belong to PO. |
+| 30 | XXL | Retired | Size lines belong to PO. |
+| 31 | F | Retired | Size lines belong to PO. |
+| 32 | Qty Purchased | `qty_purchased` | Stock quantity from matching submitted PO lines. |
+| 33 | Cost RMB | `cost_rmb` | Source RMB unit cost. |
+| 34 | Cost SAR | Retired |  |
+| 35 | T.Cost RMB | Retired |  |
+| 36 | T.Cost SAR | Retired |  |
+| 37 | Price Level | Retired |  |
+| 38 | Suggested Price Auto | Retired |  |
+| 39 | Suggested Price | `proposed_price_sar` | Ahmed’s Suggested Price in SAR. |
+| 40 | Abo Ahmed Price | `approved_price_sar` | Approved Price in SAR. |
+| 41 | Price Changes | Retired |  |
+| 42 | Price List | `price_list_status` | Matched, Not Matched, or Pending. |
+| 43 | Pricing Status | Retired |  |
+| 44 | Last SP | Retired |  |
+| 45 | T. Value SAR | `total_value_sar` | Approved else suggested price × received else purchased quantity. |
+| 46 | Margin | `margin_pct` | Verified tracker percentage and source. Formula verification pending. |
+| 47 | ST% Required | Retired |  |
+| 48 | PO | `purchase_order` | Primary PO link. Additional records remain in lifecycle evidence. |
+| 49 | Comments | `tracker_comments` |  |
+| 50 | Received Qty | `received_qty` | PO received quantity converted to stock units. Linked receipt-only totals are flagged. |
+| 51 | Qty | Retired | Use Qty Purchased and Received Qty. |
+| 52 | Store Space Eligible | `dispatch_to_all_stores` | Yes means all stores. No means large stores only. Blank means unknown. |
+
+## Dashboard contract
+
+Use read-only Product Lifecycle queries with a stable name cursor. Join the existing stage and evidence children only to the selected parent batch. Never interpret a blank as zero. Keep the existing level-0 and level-1 split. Source amounts, approval, price status, Total Value SAR, and margin are level 1.
+
+Project `name`, `model_code`, `item_year`, `season`, `collection`, `drop`, `planned_display_date`, `item_template`, `set_identifier`, `dispatch_to_all_stores`, `purchase_order`, `po_created`, `receiving`, `qty_purchased`, `received_qty`, `tracker_reconciliation` and `modified`. Project `approved_price_sar`, `proposed_price_sar`, `price_list_status`, `total_value_sar` and `margin_pct` only for authorized dashboard viewers. Quantity, value and margin use nullable decimal text to preserve zero. Show PO Created and Receiving as indicators of linked activity. Treat the derived fields as snapshots from the last Lifecycle save. Pending ERP prices and unresolved quantity scopes stay visible. Read additional PO and receipt IDs from existing evidence, subject to the viewer’s ERP permissions.
+
+## Migration and Demo
+
+Sync additive fields and reuse existing fieldnames for renamed fields. Mood Board changes from Link to Data and preserves its stored string. Keep retired fields and the historic size DocType hidden or out of the workflow. Do not delete columns or child rows. No backfill or cross-DocType write runs. Reconcile the tracker by exact Item Code before any approved import. Review multiple-PO scopes, amendments, mixed stock units, and receipt-only totals. Preserve tracked approvals, timestamps and evidence.
+
+In Demo, save code and Image alone, then replace the active Image. Verify exact related set, display date, and blank/Yes/No dispatch eligibility. Compare a draft PO, a submitted PO with known zero received, two matched submitted POs, and a receipt with an unrelated PO line. Verify matched, differing, missing and overlapping Standard Selling SAR rates. Check that the hidden legacy size rows survive an unrelated edit. Confirm the current Margin formula and input basis before automating it. The tracker stays in use.

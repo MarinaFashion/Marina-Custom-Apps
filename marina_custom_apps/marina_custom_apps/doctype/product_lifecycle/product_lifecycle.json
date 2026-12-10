@@ -41,6 +41,8 @@
     "description_ar",
     "campaign_selection",
     "store_eligibility",
+    "tracker_comments",
+    "dispatch_to_all_stores",
     "layout_supplier",
     "source_po_reference",
     "source_supplier",
@@ -48,6 +50,7 @@
     "china_handover_reference",
     "layout_supplier_cost",
     "quote_currency",
+    "cost_rmb",
     "quoted_unit_cost",
     "pricing_rule",
     "proposed_price_sar",
@@ -55,6 +58,19 @@
     "intake_sizes",
     "size_breakdown_confirmed",
     "confirmed_ordered_quantity",
+    "layout_tracking_actuals",
+    "purchase_order",
+    "po_created",
+    "qty_purchased",
+    "layout_receiving_actuals",
+    "receiving",
+    "received_qty",
+    "tracker_reconciliation",
+    "layout_pricing_actuals",
+    "price_list_status",
+    "total_value_sar",
+    "margin_pct",
+    "margin_source_reference",
     "layout_readiness",
     "intake_readiness",
     "layout_classification_tab",
@@ -131,7 +147,7 @@
     },
     {
       "fieldname": "model_code",
-      "label": "Model Code",
+      "label": "Item Code",
       "fieldtype": "Data",
       "reqd": 1,
       "unique": 1,
@@ -141,7 +157,7 @@
     },
     {
       "fieldname": "intake_picture",
-      "label": "Model Picture",
+      "label": "Image",
       "fieldtype": "Attach Image"
     },
     {
@@ -166,8 +182,7 @@
     {
       "fieldname": "mood_board",
       "label": "Mood Board",
-      "fieldtype": "Link",
-      "options": "Mood Board"
+      "fieldtype": "Data"
     },
     {
       "fieldname": "layout_season",
@@ -198,7 +213,7 @@
     },
     {
       "fieldname": "planned_display_date",
-      "label": "Current Planned Model Display",
+      "label": "Display Date",
       "fieldtype": "Date"
     },
     {
@@ -274,32 +289,33 @@
     },
     {
       "fieldname": "operational_main_group",
-      "label": "Operational Main Group",
+      "label": "Item Main Group",
       "fieldtype": "Data"
     },
     {
       "fieldname": "operational_subgroup",
-      "label": "Operational Subgroup",
+      "label": "Item Sub Group",
       "fieldtype": "Data"
     },
     {
       "fieldname": "operational_color",
-      "label": "Operational Color",
+      "label": "Color",
       "fieldtype": "Data"
     },
     {
       "fieldname": "set_identifier",
-      "label": "Set Identifier",
+      "label": "Related Set",
       "fieldtype": "Data"
     },
     {
       "fieldname": "mood_board_sequence",
       "label": "Mood Board Sequence",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "hidden": 1
     },
     {
       "fieldname": "order_sequence",
-      "label": "Order Sequence",
+      "label": "Sequence",
       "fieldtype": "Data"
     },
     {
@@ -309,23 +325,37 @@
     },
     {
       "fieldname": "description_en",
-      "label": "English Description",
+      "label": "Eng Description",
       "fieldtype": "Small Text"
     },
     {
       "fieldname": "description_ar",
-      "label": "Arabic Description",
+      "label": "Description (Arabic)",
       "fieldtype": "Small Text"
     },
     {
       "fieldname": "campaign_selection",
       "label": "Campaign Selection",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "hidden": 1
     },
     {
       "fieldname": "store_eligibility",
       "label": "Store Eligibility",
+      "fieldtype": "Small Text",
+      "hidden": 1
+    },
+    {
+      "fieldname": "tracker_comments",
+      "label": "Comments",
       "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "dispatch_to_all_stores",
+      "label": "Dispatch to All Stores",
+      "fieldtype": "Select",
+      "options": "\nYes\nNo",
+      "description": "Yes: all stores. No: large stores only."
     },
     {
       "fieldname": "layout_supplier",
@@ -363,48 +393,139 @@
       "label": "Quote Currency",
       "fieldtype": "Link",
       "options": "Currency",
+      "permlevel": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "cost_rmb",
+      "label": "Cost RMB",
+      "fieldtype": "Data",
       "permlevel": 1
     },
     {
       "fieldname": "quoted_unit_cost",
       "label": "Quoted Unit Cost",
       "fieldtype": "Data",
-      "permlevel": 1
+      "permlevel": 1,
+      "hidden": 1
     },
     {
       "fieldname": "pricing_rule",
       "label": "Pricing Rule",
-      "fieldtype": "Data"
+      "fieldtype": "Data",
+      "hidden": 1
     },
     {
       "fieldname": "proposed_price_sar",
-      "label": "Proposed Price (SAR)",
+      "label": "Suggested Price (SAR)",
       "fieldtype": "Data",
       "permlevel": 1
     },
     {
       "fieldname": "layout_sizes",
       "label": "Sizes and Ordered Quantities",
-      "fieldtype": "Section Break"
+      "fieldtype": "Section Break",
+      "hidden": 1
     },
     {
       "fieldname": "intake_sizes",
       "label": "Intake Sizes",
       "fieldtype": "Table",
-      "options": "Product Lifecycle Intake Size"
+      "options": "Product Lifecycle Intake Size",
+      "hidden": 1
     },
     {
       "fieldname": "size_breakdown_confirmed",
       "label": "Confirm Size Breakdown Is Complete",
       "fieldtype": "Check",
-      "no_copy": 1
+      "no_copy": 1,
+      "hidden": 1
     },
     {
       "fieldname": "confirmed_ordered_quantity",
       "label": "Confirmed Ordered Quantity",
       "fieldtype": "Data",
       "read_only": 1,
-      "no_copy": 1
+      "no_copy": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "layout_tracking_actuals",
+      "label": "PO, Receiving and Price List",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "purchase_order",
+      "label": "PO",
+      "fieldtype": "Link",
+      "options": "Purchase Order"
+    },
+    {
+      "fieldname": "po_created",
+      "label": "PO Created",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "qty_purchased",
+      "label": "Qty Purchased",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "layout_receiving_actuals",
+      "label": "Receiving and Exceptions",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "receiving",
+      "label": "Receiving",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "received_qty",
+      "label": "Received Qty",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "tracker_reconciliation",
+      "label": "ERP Reconciliation",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "layout_pricing_actuals",
+      "label": "Price and Value",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "price_list_status",
+      "label": "Price List",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "total_value_sar",
+      "label": "Total Value SAR",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "margin_pct",
+      "label": "Margin (%)",
+      "fieldtype": "Data",
+      "description": "Enter the verified tracker percentage, including its source reference.",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "margin_source_reference",
+      "label": "Margin Source Reference",
+      "fieldtype": "Data",
+      "permlevel": 1
     },
     {
       "fieldname": "layout_readiness",

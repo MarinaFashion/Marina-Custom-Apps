@@ -203,36 +203,21 @@ class DeskControllerContract(unittest.TestCase):
         self.assertIn("Launch planning: Ready", self.model.intake_readiness)
         self.assertEqual(next(row.status for row in self.model.stages if row.stage == "Display"), "Unknown")
 
-    def test_combined_sizes_unknown_labels_and_zero_quantity(self):
+    def test_retired_sizes_and_helper_values_are_preserved(self):
         self.model.before_validate()
-        self.frappe.db = SimpleNamespace(exists=lambda *args: True)
-        self.frappe.get_cached_doc = lambda *args: SimpleNamespace(
-            get=lambda key: None,
-            item_attribute_values=[SimpleNamespace(attribute_value=value, get=lambda key: None)
-                                   for value in ("S/M", "34", "F")],
-        )
-        self.model.intake_sizes = [
-            type(self.model)(size="S/M", ordered_quantity=0),
-            type(self.model)(size="34"),
-            type(self.model)(source_size_label="Factory special", ordered_quantity="12"),
-        ]
+        self.model.intake_sizes = [type(self.model)(size="Legacy Size", ordered_quantity="0")]
+        self.model.store_eligibility = "Old value"
+        self.model.dispatch_to_all_stores = "No"
+        self.model.mood_board = "Independent reference"
         self.model.validate()
         self.assertEqual(self.model.intake_sizes[0].ordered_quantity, "0")
-        self.assertIsNone(self.model.intake_sizes[1].ordered_quantity)
-        self.assertIn("Confirmed size quantities", self.model.intake_readiness)
-        self.assertIsNone(self.model.confirmed_ordered_quantity)
-        self.model.intake_sizes = [self.model.intake_sizes[0]]
-        self.model.validate()
-        self.assertIsNone(self.model.confirmed_ordered_quantity)
-        self.model.size_breakdown_confirmed = 1
-        self.model.validate()
-        self.assertEqual(self.model.confirmed_ordered_quantity, "0")
-        self.assertIn("Positive total ordered quantity", self.model.intake_readiness)
-        self.model.intake_sizes.append(type(self.model)(size="S/M"))
-        with self.assertRaisesRegex(ValueError, "only once"):
-            self.model.validate()
-        self.model.intake_sizes[-1].size = "Unknown Code"
-        with self.assertRaisesRegex(ValueError, "not active"):
+        self.assertEqual(self.model.store_eligibility, "Old value")
+        self.assertEqual(self.model.mood_board, "Independent reference")
+        self.assertIsNone(self.model.qty_purchased)
+        self.assertIsNone(self.model.received_qty)
+        self.assertIsNone(self.model.total_value_sar)
+        self.model.dispatch_to_all_stores = "Large"
+        with self.assertRaisesRegex(ValueError, "Yes, No, or blank"):
             self.model.validate()
 
     def test_season_and_repeat_editions_do_not_change_exact_identity(self):
