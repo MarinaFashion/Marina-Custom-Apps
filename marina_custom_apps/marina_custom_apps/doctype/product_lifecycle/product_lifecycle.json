@@ -7,12 +7,19 @@
     "layout_overview_tab",
     "layout_identity",
     "model_code",
+    "intake_picture",
     "item_template",
     "design_code",
+    "designer",
     "mood_board",
     "layout_season",
+    "item_year",
+    "season",
     "collection",
     "drop",
+    "planned_display_date",
+    "original_planned_display_date",
+    "confirm_original_display_plan",
     "first_drop_date",
     "prelaunch_opens_on",
     "layout_price",
@@ -21,6 +28,51 @@
     "layout_price_reference",
     "approved_price_reference",
     "price_effective_date",
+    "layout_intake_tab",
+    "layout_merchandise",
+    "operational_main_group",
+    "operational_subgroup",
+    "operational_color",
+    "set_identifier",
+    "mood_board_sequence",
+    "order_sequence",
+    "layout_intake_contents",
+    "description_en",
+    "description_ar",
+    "campaign_selection",
+    "store_eligibility",
+    "tracker_comments",
+    "dispatch_to_all_stores",
+    "layout_supplier",
+    "source_po_reference",
+    "source_supplier",
+    "china_handover_date",
+    "china_handover_reference",
+    "layout_supplier_cost",
+    "quote_currency",
+    "cost_rmb",
+    "quoted_unit_cost",
+    "pricing_rule",
+    "proposed_price_sar",
+    "layout_sizes",
+    "intake_sizes",
+    "size_breakdown_confirmed",
+    "confirmed_ordered_quantity",
+    "layout_tracking_actuals",
+    "purchase_order",
+    "po_created",
+    "qty_purchased",
+    "layout_receiving_actuals",
+    "receiving",
+    "received_qty",
+    "tracker_reconciliation",
+    "layout_pricing_actuals",
+    "price_list_status",
+    "total_value_sar",
+    "margin_pct",
+    "margin_source_reference",
+    "layout_readiness",
+    "intake_readiness",
     "layout_classification_tab",
     "item_intelligence_section",
     "classification_product_type",
@@ -95,13 +147,18 @@
     },
     {
       "fieldname": "model_code",
-      "label": "Model Code",
+      "label": "Item Code",
       "fieldtype": "Data",
       "reqd": 1,
       "unique": 1,
       "in_list_view": 1,
       "in_standard_filter": 1,
       "set_only_once": 1
+    },
+    {
+      "fieldname": "intake_picture",
+      "label": "Image",
+      "fieldtype": "Attach Image"
     },
     {
       "fieldname": "item_template",
@@ -113,24 +170,39 @@
     {
       "fieldname": "design_code",
       "label": "Design Code",
-      "fieldtype": "Link",
-      "options": "Design Code"
+      "fieldtype": "Data",
+      "description": "10 digits. Keep leading zeros."
+    },
+    {
+      "fieldname": "designer",
+      "label": "Designer",
+      "fieldtype": "Select",
+      "options": "\nRazan\nKahdeja\nYossra\nMr. Hares"
     },
     {
       "fieldname": "mood_board",
       "label": "Mood Board",
-      "fieldtype": "Link",
-      "options": "Mood Board"
+      "fieldtype": "Data"
     },
     {
       "fieldname": "layout_season",
       "fieldtype": "Column Break"
     },
     {
+      "fieldname": "item_year",
+      "label": "Year",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "season",
+      "label": "Season",
+      "fieldtype": "Select",
+      "options": "\nRamadan\nHajj\nSummer\nWinter\nSpring\nBefore 2018\nNon-Seasonal\nNot Specified"
+    },
+    {
       "fieldname": "collection",
       "label": "Collection",
       "fieldtype": "Data",
-      "reqd": 1,
       "in_standard_filter": 1
     },
     {
@@ -138,6 +210,25 @@
       "label": "Drop",
       "fieldtype": "Data",
       "in_standard_filter": 1
+    },
+    {
+      "fieldname": "planned_display_date",
+      "label": "Display Date",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "original_planned_display_date",
+      "label": "Original Confirmed Model Display",
+      "fieldtype": "Date",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "confirm_original_display_plan",
+      "label": "Confirm Current Date as Original Plan",
+      "fieldtype": "Check",
+      "no_copy": 1,
+      "depends_on": "eval:doc.planned_display_date && !doc.original_planned_display_date"
     },
     {
       "fieldname": "first_drop_date",
@@ -185,6 +276,268 @@
       "label": "Approved Price Effective Date",
       "fieldtype": "Date",
       "permlevel": 1
+    },
+    {
+      "fieldname": "layout_intake_tab",
+      "label": "Intake",
+      "fieldtype": "Tab Break"
+    },
+    {
+      "fieldname": "layout_merchandise",
+      "label": "Merchandise",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "operational_main_group",
+      "label": "Item Main Group",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "operational_subgroup",
+      "label": "Item Sub Group",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "operational_color",
+      "label": "Color",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "set_identifier",
+      "label": "Related Set",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "mood_board_sequence",
+      "label": "Mood Board Sequence",
+      "fieldtype": "Data",
+      "hidden": 1
+    },
+    {
+      "fieldname": "order_sequence",
+      "label": "Sequence",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_intake_contents",
+      "label": "Content",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "description_en",
+      "label": "Eng Description",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "description_ar",
+      "label": "Description (Arabic)",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "campaign_selection",
+      "label": "Campaign Selection",
+      "fieldtype": "Data",
+      "hidden": 1
+    },
+    {
+      "fieldname": "store_eligibility",
+      "label": "Store Eligibility",
+      "fieldtype": "Small Text",
+      "hidden": 1
+    },
+    {
+      "fieldname": "tracker_comments",
+      "label": "Comments",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "dispatch_to_all_stores",
+      "label": "Dispatch to All Stores",
+      "fieldtype": "Select",
+      "options": "\nYes\nNo",
+      "description": "Yes: all stores. No: large stores only."
+    },
+    {
+      "fieldname": "layout_supplier",
+      "label": "Source Order and China Handover",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "source_po_reference",
+      "label": "Source PO / Quote Reference",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "source_supplier",
+      "label": "Source Supplier",
+      "fieldtype": "Link",
+      "options": "Supplier"
+    },
+    {
+      "fieldname": "china_handover_date",
+      "label": "China Handover Date",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "china_handover_reference",
+      "label": "China Handover Evidence",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "layout_supplier_cost",
+      "label": "Commercial Terms",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "quote_currency",
+      "label": "Quote Currency",
+      "fieldtype": "Link",
+      "options": "Currency",
+      "permlevel": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "cost_rmb",
+      "label": "Cost RMB",
+      "fieldtype": "Data",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "quoted_unit_cost",
+      "label": "Quoted Unit Cost",
+      "fieldtype": "Data",
+      "permlevel": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "pricing_rule",
+      "label": "Pricing Rule",
+      "fieldtype": "Data",
+      "hidden": 1
+    },
+    {
+      "fieldname": "proposed_price_sar",
+      "label": "Suggested Price (SAR)",
+      "fieldtype": "Data",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "layout_sizes",
+      "label": "Sizes and Ordered Quantities",
+      "fieldtype": "Section Break",
+      "hidden": 1
+    },
+    {
+      "fieldname": "intake_sizes",
+      "label": "Intake Sizes",
+      "fieldtype": "Table",
+      "options": "Product Lifecycle Intake Size",
+      "hidden": 1
+    },
+    {
+      "fieldname": "size_breakdown_confirmed",
+      "label": "Confirm Size Breakdown Is Complete",
+      "fieldtype": "Check",
+      "no_copy": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "confirmed_ordered_quantity",
+      "label": "Confirmed Ordered Quantity",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "no_copy": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "layout_tracking_actuals",
+      "label": "PO, Receiving and Price List",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "purchase_order",
+      "label": "PO",
+      "fieldtype": "Link",
+      "options": "Purchase Order"
+    },
+    {
+      "fieldname": "po_created",
+      "label": "PO Created",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "qty_purchased",
+      "label": "Qty Purchased",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "layout_receiving_actuals",
+      "label": "Receiving and Exceptions",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "receiving",
+      "label": "Receiving",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "received_qty",
+      "label": "Received Qty",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "tracker_reconciliation",
+      "label": "ERP Reconciliation",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "layout_pricing_actuals",
+      "label": "Price and Value",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "price_list_status",
+      "label": "Price List",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "total_value_sar",
+      "label": "Total Value SAR",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "margin_pct",
+      "label": "Margin (%)",
+      "fieldtype": "Data",
+      "description": "Enter the verified tracker percentage, including its source reference.",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "margin_source_reference",
+      "label": "Margin Source Reference",
+      "fieldtype": "Data",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "layout_readiness",
+      "label": "Data Readiness",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "intake_readiness",
+      "label": "Next Operations",
+      "fieldtype": "Small Text",
+      "read_only": 1,
+      "no_copy": 1
     },
     {
       "fieldname": "layout_classification_tab",
