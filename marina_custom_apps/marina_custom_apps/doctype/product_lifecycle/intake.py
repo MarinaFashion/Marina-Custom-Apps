@@ -34,6 +34,9 @@ def validate_intake(doc, previous):
     picture = doc.get("intake_picture")
     if (not previous or picture) and not PHOTO.fullmatch(picture or ""):
         frappe.throw("Attach a Model Picture to save a new Product Lifecycle record.")
+    if picture and (not previous or previous.get("intake_picture") != picture):
+        if not frappe.db.exists("File", {"file_url": picture, "is_folder": 0}):
+            frappe.throw("Upload the Model Picture before saving.")
 
     year = (doc.get("item_year") or "").strip()
     if year and not YEAR.fullmatch(year):
@@ -59,6 +62,12 @@ def validate_intake(doc, previous):
         value = _number(doc.get(fieldname), MONEY, label)
         setattr(doc, fieldname, value)
     _validate_sizes(doc, previous)
+    sizes = doc.get("intake_sizes") or []
+    complete = sizes and all(row.size and row.ordered_quantity is not None for row in sizes)
+    doc.confirmed_ordered_quantity = (
+        str(sum(int(row.ordered_quantity) for row in sizes))
+        if complete and doc.get("size_breakdown_confirmed") else None
+    )
     doc.intake_readiness = _readiness(doc)
 
 
@@ -106,10 +115,10 @@ def _readiness(doc):
     missing = {operation: [labels.get(field, field.replace("_", " ").title())
                            for field in fields if not doc.get(field)]
                for operation, fields in requirements.items()}
-    sizes = doc.get("intake_sizes") or []
-    if not sizes or any(not row.size or row.ordered_quantity is None for row in sizes):
+    total = doc.confirmed_ordered_quantity
+    if total is None:
         missing["PO handoff"].append("Confirmed size quantities")
-    elif not any(int(row.ordered_quantity) > 0 for row in sizes):
+    elif int(total) <= 0:
         missing["PO handoff"].append("Positive total ordered quantity")
     if doc.get("classification_coverage") in (None, "", "Unknown"):
         missing["Item handoff"].append("Classification coverage")

@@ -91,6 +91,7 @@ class DeskControllerContract(unittest.TestCase):
         frappe = ModuleType("frappe")
         frappe.throw = throw
         frappe.whitelist = lambda **kwargs: lambda fn: fn
+        frappe.db = SimpleNamespace(exists=lambda *args: True)
         frappe.session = SimpleNamespace(user="desk-reviewer")
         doc = ModuleType("frappe.model.document")
         doc.Document = Document
@@ -186,6 +187,14 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(self.model.intake_sizes[0].ordered_quantity, "0")
         self.assertIsNone(self.model.intake_sizes[1].ordered_quantity)
         self.assertIn("Confirmed size quantities", self.model.intake_readiness)
+        self.assertIsNone(self.model.confirmed_ordered_quantity)
+        self.model.intake_sizes = [self.model.intake_sizes[0]]
+        self.model.validate()
+        self.assertIsNone(self.model.confirmed_ordered_quantity)
+        self.model.size_breakdown_confirmed = 1
+        self.model.validate()
+        self.assertEqual(self.model.confirmed_ordered_quantity, "0")
+        self.assertIn("Positive total ordered quantity", self.model.intake_readiness)
         self.model.intake_sizes.append(type(self.model)(size="S/M"))
         with self.assertRaisesRegex(ValueError, "only once"):
             self.model.validate()

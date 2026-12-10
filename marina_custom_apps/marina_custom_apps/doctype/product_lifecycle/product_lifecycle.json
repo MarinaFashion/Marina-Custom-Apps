@@ -52,6 +52,8 @@
     "proposed_price_sar",
     "layout_sizes",
     "intake_sizes",
+    "size_breakdown_confirmed",
+    "confirmed_ordered_quantity",
     "layout_readiness",
     "intake_readiness",
     "layout_classification_tab",
@@ -383,6 +385,19 @@
       "label": "Intake Sizes",
       "fieldtype": "Table",
       "options": "Product Lifecycle Intake Size"
+    },
+    {
+      "fieldname": "size_breakdown_confirmed",
+      "label": "Confirm Size Breakdown Is Complete",
+      "fieldtype": "Check",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "confirmed_ordered_quantity",
+      "label": "Confirmed Ordered Quantity",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "no_copy": 1
     },
     {
       "fieldname": "layout_readiness",
