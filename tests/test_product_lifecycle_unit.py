@@ -78,7 +78,7 @@ class DeskControllerContract(unittest.TestCase):
                 return getattr(self, key, None)
 
             def append(self, field, values):
-                getattr(self, field).append(SimpleNamespace(
+                getattr(self, field).append(Document(
                     **values, exception_reason=None, reviewed_by=None, reviewed_at=None
                 ))
 
@@ -124,7 +124,8 @@ class DeskControllerContract(unittest.TestCase):
         self.model.before_validate()
         self.model.validate()
         self.assertEqual(self.model.model_code, "R27-C033-1A")
-        self.assertEqual(len(self.model.stages), len(DEPENDENCIES))
+        self.assertEqual(len(self.model.stages), len(DEPENDENCIES) - 1)
+        self.assertNotIn("Magento Price Upload", {row.stage for row in self.model.stages})
         self.assertTrue(all(r.status == "Unknown" for r in self.model.stages))
         self.assertEqual(self.model.classification_image, self.model.intake_picture)
         for field in ("collection", "item_year", "season", "planned_display_date",

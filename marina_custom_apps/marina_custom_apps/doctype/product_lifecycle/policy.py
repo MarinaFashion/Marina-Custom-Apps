@@ -1,5 +1,7 @@
 """Validation policy shared by the Desk controller and local tests."""
 
+RETIRED_PRICE_STAGE = "Magento Price Upload"
+
 DEPENDENCIES = {
     "PO Intake": (),
     "Initial ME-QR": ("PO Intake",),
@@ -21,7 +23,7 @@ DEPENDENCIES = {
     "Magento Price Upload": ("Magento Catalog", "Approved Price"),
     "Final QR Redirect": ("Initial ME-QR", "Magento Catalog"),
     "Distribution": ("Physical Receipt",),
-    "Display": ("Distribution", "ERP Price Upload", "Magento Price Upload", "Final QR Redirect"),
+    "Display": ("Distribution", "ERP Price Upload", "Magento Data", "Final QR Redirect"),
 }
 
 PRELAUNCH = {"Magento Data", "ERP Price Upload", "Magento Catalog", "Magento Price Upload", "Final QR Redirect"}
