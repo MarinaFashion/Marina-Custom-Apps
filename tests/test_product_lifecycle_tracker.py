@@ -146,3 +146,39 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.readiness()["status"], "Pending")
         self.records["Product Lifecycle"].clear()
         self.assertEqual(self.tracker.get_selling_price_readiness('["MODEL"]')["models"], [])
+
+
+    def test_unlinked_positive_receipt_does_not_change_selected_po_quantity(self):
+        order = Row(name="PO1", company="A", items=[
+            Row(item_code="MODEL-S", stock_qty=12, received_qty=2, conversion_factor=1, stock_uom="Nos"),
+        ])
+        unrelated_receipt = Row(company="A", items=[
+            Row(item_code="MODEL-S", stock_qty=5, purchase_order=None, stock_uom="Nos"),
+        ])
+        ordered, received, created, receiving = self.tracker.order_totals(
+            [order], [unrelated_receipt], {"MODEL-S"}, [],
+        )
+        self.assertEqual((ordered, received, created, receiving), (Decimal(12), Decimal(2), True, True))
+        unrelated_receipt.items[0].stock_qty = 0
+        self.assertFalse(self.tracker.order_totals([order], [unrelated_receipt], {"MODEL-S"}, [])[3])
+
+    def test_normal_tracker_refresh_uses_submitted_receipt_without_adopting_qty(self):
+        doc = Row(item_template="MODEL", model_code="MODEL", purchase_order=None,
+                  evidence=[], approved_price_sar=None, receiving="No", proposed_price_sar=209)
+        def query(doctype, filters, **kwargs):
+            if doctype == "Item":
+                return ["MODEL-S"]
+            self.assertEqual(doctype, "Purchase Receipt")
+            self.assertIn(["Purchase Receipt", "docstatus", "=", 1], filters)
+            self.assertIn(["Purchase Receipt", "is_return", "=", 0], filters)
+            self.assertIn(["Purchase Receipt Item", "stock_qty", ">", 0], filters)
+            self.assertIn(["Purchase Receipt Item", "item_code", "in", ["MODEL", "MODEL-S"]], filters)
+            self.assertEqual(kwargs["limit_page_length"], 1)
+            return ["PR-1"]
+        self.frappe.get_list = query
+        self.frappe.db.count = lambda *args, **kwargs: 1
+        self.tracker.refresh_tracker(doc, False, self.today)
+        self.assertEqual((doc.receiving, doc.received_qty, doc.qty_purchased), ("Yes", None, None))
+        self.frappe.has_permission = lambda dt, action: dt == "Item"
+        self.tracker.refresh_tracker(doc, False, self.today)
+        self.assertEqual(doc.receiving, "Yes")

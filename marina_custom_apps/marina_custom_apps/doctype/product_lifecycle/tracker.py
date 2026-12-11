@@ -8,6 +8,8 @@ from decimal import Decimal, InvalidOperation
 import frappe
 from frappe.utils import getdate
 
+from .policy import RETIRED_STAGES
+
 
 def number(value):
     if value is None or value == "":
@@ -34,6 +36,8 @@ def refresh_tracker(doc, approval, today):
     purchase_names = {doc.get("purchase_order")} if doc.get("purchase_order") else set()
     receipt_names = set()
     for row in doc.evidence or []:
+        if row.stage in RETIRED_STAGES:
+            continue
         if row.reference_doctype == "Purchase Order" and row.reference_name:
             purchase_names.add(row.reference_name)
         if row.reference_doctype == "Purchase Receipt" and row.reference_name:
@@ -43,13 +47,26 @@ def refresh_tracker(doc, approval, today):
     receipts = _documents("Purchase Receipt", receipt_names)
     item_code = doc.get("item_template") or doc.model_code
     relevant = {item_code}
-    if (orders or receipts or approval) and frappe.has_permission("Item", "read"):
-        relevant.update(frappe.get_list("Item", filters={"variant_of": item_code},
-                                       pluck="name", limit_page_length=0))
+    item_scope_readable = not doc.get("item_template")
+    if (doc.get("item_template") or orders or receipts or approval) and frappe.has_permission("Item", "read"):
+        filters = {"variant_of": item_code}
+        try:
+            variants = frappe.get_list("Item", filters=filters, pluck="name", limit_page_length=0)
+            relevant.update(variants)
+            item_scope_readable = len(variants) == frappe.db.count("Item", filters=filters)
+        except frappe.PermissionError:
+            pass
 
     ordered, received, po_created, receiving = order_totals(orders, receipts, relevant, notes)
     doc.po_created = "Yes" if po_created else "No"
-    doc.receiving = "Yes" if receiving else "No"
+    if not receiving and item_scope_readable and doc.get("item_template"):
+        receiving = has_submitted_positive_receipt(relevant)
+    if receiving:
+        doc.receiving = "Yes"
+    elif item_scope_readable and receiving is False:
+        doc.receiving = "No"
+    else:
+        notes.append("Current receipt readiness could not be checked with this user's ERP read access.")
     doc.qty_purchased = as_text(ordered)
     doc.received_qty = as_text(received)
     approved = number(doc.approved_price_sar) if approval else None
@@ -94,11 +111,12 @@ def order_totals(orders, receipts, relevant, notes):
     ]
     if len(receipt_lines) != len(accepted_receipts):
         notes.append("Some linked receipt lines do not reference a selected submitted PO.")
+    positive_receipt = any((number(line.get("stock_qty")) or 0) > 0 for _, line in receipt_lines)
     receipt_companies = {receipt.company for receipt, _ in accepted_receipts}
     units.update(line.stock_uom for _, line in accepted_receipts)
     if len(active_companies | receipt_companies) > 1 or len(units) > 1:
         notes.append("Mixed companies or stock units. Review totals before combining transactions.")
-        return None, None, bool(rows), bool(accepted_receipts)
+        return None, None, bool(rows), positive_receipt
 
     ordered = _sum_or_blank([number(line.stock_qty) for line in rows])
     # PO received_qty already includes actual receipts/returns. Never add the PR rows again.
@@ -114,7 +132,26 @@ def order_totals(orders, receipts, relevant, notes):
         notes.append("Totals include multiple submitted POs. Check amendments and order scope.")
     if rows and (ordered is None or received is None):
         notes.append("PO quantities or stock-unit conversions are incomplete.")
-    return ordered, received, bool(rows), bool(accepted_receipts) or (received is not None and received > 0)
+    return ordered, received, bool(rows), positive_receipt
+
+
+def has_submitted_positive_receipt(item_codes):
+    """Find actual receipt existence without adding any line to tracker quantities."""
+    if not frappe.has_permission("Purchase Receipt", "read"):
+        return None
+    try:
+        return bool(frappe.get_list(
+            "Purchase Receipt",
+            filters=[
+                ["Purchase Receipt", "docstatus", "=", 1],
+                ["Purchase Receipt", "is_return", "=", 0],
+                ["Purchase Receipt Item", "item_code", "in", sorted(item_codes)],
+                ["Purchase Receipt Item", "stock_qty", ">", 0],
+            ],
+            pluck="name", limit_page_length=1,
+        ))
+    except frappe.PermissionError:
+        return None
 
 
 def _sum_or_blank(values):

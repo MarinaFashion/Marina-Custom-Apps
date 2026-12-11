@@ -12,7 +12,7 @@ from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.classificat
     COVERAGE_OPTIONS, WORKBOOK_OPTIONS,
 )
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.policy import (
-    DEPENDENCIES, STATUSES, validate_stage,
+    DEPENDENCIES, RETIRED_STAGES, STATUSES, validate_stage,
 )
 
 
@@ -25,9 +25,10 @@ class LifecyclePolicyTests(unittest.TestCase):
     def check(self, stage, status="Verified", reason=None, references={"External"}, approval=True):
         validate_stage(stage, status, reason, references, self.status, approval, self.launch, self.today)
 
-    def test_parallel_production_sample_and_photography(self):
-        for stage in ("Production", "Samples", "Photography"):
-            self.check(stage)
+    def test_retired_stages_are_not_verifiable(self):
+        for stage in RETIRED_STAGES:
+            with self.assertRaisesRegex(ValueError, "not an active"):
+                self.check(stage)
 
     def test_dispatch_does_not_accept_external_plan(self):
         with self.assertRaisesRegex(ValueError, "Stock Entry"):
@@ -58,13 +59,11 @@ class LifecyclePolicyTests(unittest.TestCase):
             self.check("ERP PO", "Not applicable", reason="No PO")
         self.check("Landed Cost", "Not applicable", reason="No additional costs applicable")
 
-    def test_display_requires_posted_work_and_date(self):
-        with self.assertRaisesRegex(ValueError, "first seasonal drop"):
-            self.check("Display")
-        self.today = self.launch[1]
-        self.status["Distribution"] = "Recorded"
-        with self.assertRaisesRegex(ValueError, "Distribution"):
-            self.check("Display")
+    def test_active_receipt_and_catalog_do_not_depend_on_retired_stages(self):
+        self.assertEqual(DEPENDENCIES["Physical Receipt"], ("ERP PO",))
+        self.assertEqual(DEPENDENCIES["Magento Data"], ("ERP Item", "Classification"))
+        self.check("Physical Receipt", references={"Purchase Receipt"})
+        self.check("Magento Data")
 
     def test_dated_evidence_is_required(self):
         with self.assertRaisesRegex(ValueError, "evidence"):
@@ -81,6 +80,9 @@ class DeskControllerContract(unittest.TestCase):
                 getattr(self, field).append(Document(
                     **values, exception_reason=None, reviewed_by=None, reviewed_at=None
                 ))
+
+            def _validate_links(self):
+                self.link_validation_rows = [r.stage for r in self.stages + self.evidence]
 
             def get_doc_before_save(self):
                 return None
@@ -124,7 +126,7 @@ class DeskControllerContract(unittest.TestCase):
         self.model.before_validate()
         self.model.validate()
         self.assertEqual(self.model.model_code, "R27-C033-1A")
-        self.assertEqual(len(self.model.stages), len(DEPENDENCIES) - 1)
+        self.assertEqual(len(self.model.stages), len(DEPENDENCIES))
         self.assertNotIn("Magento Price Upload", {row.stage for row in self.model.stages})
         self.assertTrue(all(r.status == "Unknown" for r in self.model.stages))
         self.assertEqual(self.model.classification_image, self.model.intake_picture)
@@ -205,7 +207,7 @@ class DeskControllerContract(unittest.TestCase):
         self.model.planned_display_date = date(2027, 1, 15)
         self.model.validate()
         self.assertIn("Launch planning: Ready", self.model.intake_readiness)
-        self.assertEqual(next(row.status for row in self.model.stages if row.stage == "Display"), "Unknown")
+        self.assertFalse(RETIRED_STAGES.intersection(row.stage for row in self.model.stages))
 
     def test_retired_sizes_and_helper_values_are_preserved(self):
         self.model.before_validate()
@@ -357,6 +359,22 @@ class DeskControllerContract(unittest.TestCase):
         self.model.classification_neckline = "High neck"
         self.model.validate()
 
+    def test_existing_retired_row_and_evidence_survive_desk_save(self):
+        from copy import deepcopy
+        self.model.before_validate()
+        self.model.append("stages", {"name": "old-stage", "stage": "Production", "status": "Verified"})
+        self.model.append("evidence", {"name": "old-evidence", "stage": "Production", "external_reference": "legacy"})
+        previous = deepcopy(self.model)
+        self.model.get_doc_before_save = lambda: previous
+        self.model._validate_links()
+        self.assertNotIn("Production", self.model.link_validation_rows)
+        self.model.validate()
+        self.assertEqual(self.model.stages[-1].status, "Verified")
+        self.assertEqual(self.model.evidence[-1].external_reference, "legacy")
+        self.model.evidence.pop()
+        with self.assertRaisesRegex(ValueError, "Preserve existing evidence"):
+            self.model.validate()
+
     def test_form_schema_matches_controller(self):
         parent = Path(__file__).parents[1] / "marina_custom_apps/marina_custom_apps/doctype"
         form = json.loads((parent / "product_lifecycle/product_lifecycle.json").read_text())
@@ -381,5 +399,6 @@ class DeskControllerContract(unittest.TestCase):
             self.assertEqual(fields[f"classification_{key}"]["fieldtype"], "Autocomplete")
         self.assertEqual(set(r["role"] for r in form["permissions"]), {"System Manager"})
         options = {r["fieldname"]: r.get("options") for r in stage["fields"]}
-        self.assertEqual(options["stage"].splitlines(), list(DEPENDENCIES))
+        self.assertEqual([s for s in options["stage"].splitlines() if s not in RETIRED_STAGES], list(DEPENDENCIES))
+        self.assertEqual(set(options["stage"].splitlines()) - DEPENDENCIES.keys(), RETIRED_STAGES)
         self.assertEqual(set(options["status"].splitlines()), STATUSES)

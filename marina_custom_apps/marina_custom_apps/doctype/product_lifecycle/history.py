@@ -10,7 +10,8 @@ from collections import Counter, defaultdict
 import frappe
 from frappe.utils import now_datetime
 
-from .policy import DEPENDENCIES, RETIRED_PRICE_STAGE
+from .display import item_display_by_template, project_item_display
+from .policy import DEPENDENCIES, RETIRED_STAGES
 
 PARENT = "Product Lifecycle"
 STAGE = "Product Lifecycle Stage"
@@ -20,10 +21,9 @@ CONFIRMED = "Management Confirmed"
 PLAN_READY = "Plan Ready Only"
 CLOSURE_VALUES = {CLOSED, CONFIRMED, PLAN_READY}
 COMMON_STAGES = {
-    "PO Intake", "Initial ME-QR", "QR Handoff", "Production", "Samples", "Photography",
-    "Shipping Documents", "Purchase Invoice", "Landed Cost", "ERP Price Upload",
+    "PO Intake", "Initial ME-QR", "QR Handoff", "Purchase Invoice", "Landed Cost", "ERP Price Upload",
 }
-LEGACY_STAGES = {"Magento Data", "Magento Catalog", "Final QR Redirect", "Distribution", "Display"}
+LEGACY_STAGES = {"Magento Data", "Magento Catalog", "Final QR Redirect", "Distribution"}
 BASELINE_SHA256 = "86f8134724345610cce31e9159ab2b24f27735571f30bc62d397c6699c3be009"
 AUDIT_FIELDS = (
     "historical_disposition", "historical_closed_by", "historical_closed_at", "historical_closure_reason",
@@ -79,7 +79,7 @@ def operational_hold(doc, row, evidence_stages):
         return "Known damaged-stock exception requires active follow-up."
     if row.status != "Unknown" or row.stage in evidence_stages:
         return "Retain the workflow status and recorded evidence."
-    if row.exception_reason or any(stage.status == "Blocked" and stage.stage != RETIRED_PRICE_STAGE for stage in doc.stages):
+    if row.exception_reason or any(stage.status == "Blocked" and stage.stage not in RETIRED_STAGES for stage in doc.stages):
         return "An active workflow exception requires review."
     return None
 
@@ -121,7 +121,7 @@ def protect_disposition(doc, previous):
             frappe.throw("Use the historical disposition service to close or reopen stage tracking.")
         if old and old.get("historical_disposition") and row.stage != old.stage:
             frappe.throw("A stage with historical disposition cannot be renamed.")
-        if row.get("historical_disposition") not in CLOSURE_VALUES:
+        if row.stage in RETIRED_STAGES or row.get("historical_disposition") not in CLOSURE_VALUES:
             continue
         hold = operational_hold(doc, row, evidence)
         if baseline()["models"] and row.historical_disposition != baseline_disposition(doc, row.stage):
@@ -142,7 +142,6 @@ def _requests(payload):
         if (not isinstance(entry, dict) or not _exact_code(entry.get("model_code"))
             or not isinstance(entry.get("stage"), str)
             or entry.get("stage") not in DEPENDENCIES
-            or entry["stage"] == RETIRED_PRICE_STAGE
             or entry.get("action") not in ("close", "reopen")
             or not _reason(entry.get("reason"))):
             frappe.throw("Each request needs an exact model code, stage, close/reopen action and reason.")
@@ -243,20 +242,22 @@ def get_stage_dispositions(model_codes):
         or any(not _exact_code(code) for code in codes) or len(codes) != len(set(codes))):
         frappe.throw("Supply 1 to 50 distinct exact Product Lifecycle model codes.")
     parents = frappe.get_list(PARENT, filters={"name": ("in", codes)},
-                              fields=["name", "item_year", "season", "drop"], limit_page_length=50)
+                              fields=["name", "item_year", "season", "drop", "item_template"], limit_page_length=50)
     models = {row.name: {"model_code": row.name, "stages": []} for row in parents}
     parent_rows = {row.name: row for row in parents}
     if not models:
         return {"counts": {}, "models": []}
     scope = {"parent": ("in", list(models)), "parenttype": PARENT, "parentfield": "stages"}
+    display = item_display_by_template(row.item_template for row in parents)
     # Child rows are scoped to parents authorized by get_list. Only level-0 fields are projected.
+    scope["stage"] = ("in", list(DEPENDENCIES))
     rows = frappe.get_all(STAGE, filters=scope,
                           fields=["parent", "stage", "status", "historical_disposition", "exception_reason"],
                           limit_page_length=50 * len(DEPENDENCIES), order_by="parent asc, idx asc")
     counts = Counter()
-    blocked = {row.parent for row in rows if row.status == "Blocked" and row.stage != RETIRED_PRICE_STAGE}
+    blocked = {row.parent for row in rows if row.status == "Blocked" and row.stage not in RETIRED_STAGES}
     for row in rows:
-        if row.stage == RETIRED_PRICE_STAGE:
+        if row.stage in RETIRED_STAGES:
             continue
         disposition = row.historical_disposition
         if disposition in CLOSURE_VALUES and (
@@ -269,6 +270,8 @@ def get_stage_dispositions(model_codes):
         models[row.parent]["stages"].append({"stage": row.stage, "workflow_status": row.status,
                                              "disposition": row.historical_disposition, "tracking": view})
         counts[view] += 1
-    for model in models.values():
+    for code, model in models.items():
+        template = parent_rows[code].item_template
+        model["item_display"] = display.get(template) or project_item_display(None, linked=bool(template))
         model["counts"] = dict(Counter(row["tracking"] for row in model["stages"]))
     return {"counts": dict(counts), "models": list(models.values())}

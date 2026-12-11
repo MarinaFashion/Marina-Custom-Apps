@@ -18,6 +18,7 @@
     "collection",
     "drop",
     "planned_display_date",
+    "item_display_readiness",
     "original_planned_display_date",
     "confirm_original_display_plan",
     "first_drop_date",
@@ -226,6 +227,11 @@
       "fieldname": "planned_display_date",
       "label": "Display Date",
       "fieldtype": "Date"
+    },
+    {
+      "fieldname": "item_display_readiness",
+      "label": "Item Card Display Readiness",
+      "fieldtype": "HTML"
     },
     {
       "fieldname": "original_planned_display_date",

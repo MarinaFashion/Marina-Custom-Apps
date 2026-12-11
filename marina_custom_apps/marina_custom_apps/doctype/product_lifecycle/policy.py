@@ -1,6 +1,8 @@
 """Validation policy shared by the Desk controller and local tests."""
 
-RETIRED_PRICE_STAGE = "Magento Price Upload"
+RETIRED_STAGES = frozenset({
+    "Production", "Samples", "Photography", "Shipping Documents", "Display", "Magento Price Upload",
+})
 
 DEPENDENCIES = {
     "PO Intake": (),
@@ -9,24 +11,18 @@ DEPENDENCIES = {
     "Classification": ("PO Intake",),
     "ERP Item": ("Classification",),
     "ERP PO": ("ERP Item",),
-    "Production": ("PO Intake",),
-    "Samples": ("PO Intake",),
-    "Photography": ("PO Intake",),
-    "Shipping Documents": ("Production",),
-    "Physical Receipt": ("ERP PO", "Shipping Documents"),
+    "Physical Receipt": ("ERP PO",),
     "Purchase Invoice": ("ERP PO",),
     "Landed Cost": ("Physical Receipt", "Purchase Invoice"),
     "Approved Price": ("Landed Cost",),
-    "Magento Data": ("ERP Item", "Classification", "Photography"),
+    "Magento Data": ("ERP Item", "Classification"),
     "ERP Price Upload": ("Approved Price", "ERP Item"),
     "Magento Catalog": ("Magento Data", "Approved Price"),
-    "Magento Price Upload": ("Magento Catalog", "Approved Price"),
     "Final QR Redirect": ("Initial ME-QR", "Magento Catalog"),
     "Distribution": ("Physical Receipt",),
-    "Display": ("Distribution", "ERP Price Upload", "Magento Data", "Final QR Redirect"),
 }
 
-PRELAUNCH = {"Magento Data", "ERP Price Upload", "Magento Catalog", "Magento Price Upload", "Final QR Redirect"}
+PRELAUNCH = {"Magento Data", "ERP Price Upload", "Magento Catalog", "Final QR Redirect"}
 OPTIONAL = {"Landed Cost"}
 STATUSES = {"Unknown", "Recorded", "Verified", "Blocked", "Not applicable"}
 
@@ -40,12 +36,13 @@ NATIVE_EVIDENCE = {
     "Distribution": "Stock Entry",
 }
 DESIGN_EVIDENCE = {
-    "PO Intake", "Classification", "Production", "Samples", "Photography",
-    "Shipping Documents", "Magento Data",
+    "PO Intake", "Classification", "Magento Data",
 }
 
 
 def validate_stage(name, status, reason, references, status_by_stage, approval, launch, today):
+    if name not in DEPENDENCIES:
+        raise ValueError(f"{name} is not an active Product Lifecycle stage.")
     if status not in STATUSES:
         raise ValueError(f"Invalid status for {name}.")
     if status in {"Blocked", "Not applicable"} and not (reason and reason.strip()):
@@ -69,7 +66,5 @@ def validate_stage(name, status, reason, references, status_by_stage, approval, 
         opens, drop = launch
         if not opens or not drop or opens >= drop or today < opens:
             raise ValueError(f"{name} requires an open pre-launch window before the first seasonal drop.")
-    if name == "Display" and launch[1] and today < launch[1]:
-        raise ValueError("Verify actual display on or after the first seasonal drop.")
     if name in NATIVE_EVIDENCE and NATIVE_EVIDENCE[name] not in references:
         raise ValueError(f"{name} requires a linked {NATIVE_EVIDENCE[name]} record.")

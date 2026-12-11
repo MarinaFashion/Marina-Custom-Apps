@@ -1,6 +1,7 @@
 frappe.ui.form.on("Product Lifecycle", {
     onload(frm) {
         remember_design_code(frm);
+        show_active_workflow(frm);
     },
     after_save(frm) {
         remember_design_code(frm);
@@ -33,11 +34,68 @@ frappe.ui.form.on("Product Lifecycle", {
             objectPosition: "center",
             backgroundColor: "white",
         });
-        return Promise.all([show_valuation_readiness(frm), render_model_photo(frm)]);
+        show_active_workflow(frm);
+        return Promise.all([show_valuation_readiness(frm), render_model_photo(frm), show_item_display(frm)]);
     },
-    item_template: render_model_photo,
+    item_template(frm) {
+        return Promise.all([render_model_photo(frm), show_item_display(frm)]);
+    },
     intake_picture: render_model_photo,
 });
+
+const RETIRED_LIFECYCLE_STAGES = new Set([
+    "Production", "Samples", "Photography", "Shipping Documents", "Display", "Magento Price Upload",
+]);
+
+function show_active_workflow(frm) {
+    for (const field of ["stages", "evidence"]) {
+        const grid = frm.get_field(field)?.grid;
+        if (!grid || grid.lifecycle_active_only) continue;
+        const get_data = grid.get_data.bind(grid);
+        // Keep the real child rows in frm.doc for normal Frappe saves.
+        grid.get_data = (...args) => (get_data(...args) || [])
+            .filter(row => !RETIRED_LIFECYCLE_STAGES.has(row.stage));
+        grid.is_sortable = () => false;
+        if (field === "stages") {
+            grid.cannot_add_rows = true;
+            grid.cannot_delete_rows = true;
+        } else {
+            const stage = grid.get_docfield("stage");
+            stage.options = stage.options.split("\n")
+                .filter(option => !RETIRED_LIFECYCLE_STAGES.has(option)).join("\n");
+            grid.update_docfield_property("stage", "options", stage.options);
+        }
+        grid.lifecycle_active_only = true;
+        grid.refresh();
+    }
+}
+
+async function show_item_display(frm) {
+    const target = frm.get_field("item_display_readiness")?.$wrapper?.get(0);
+    if (!target) return;
+    const current = frm.doc;
+    const template = current.item_template;
+    if (!template || frm.is_new() || frm.is_dirty()) {
+        target.textContent = template ? __("Save to check Item Card display readiness.") : __("Item Template not linked");
+        return;
+    }
+    const readout = {};
+    frm.item_display_request = readout;
+    try {
+        const {message} = await frappe.call({
+            method: "marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.display.get_item_display_readiness",
+            args: {model_code: current.name},
+            type: "GET",
+        });
+        if (frm.doc === current && current.item_template === template && frm.item_display_request === readout) {
+            target.textContent = __("Item Card display") + " · " + __(message.tracking);
+        }
+    } catch {
+        if (frm.doc === current && current.item_template === template && frm.item_display_request === readout) {
+            target.textContent = __("Item Card display status unavailable");
+        }
+    }
+}
 
 async function show_valuation_readiness(frm) {
     const target = frm.get_field("valuation_readiness_preview")?.$wrapper?.get(0);

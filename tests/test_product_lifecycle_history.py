@@ -64,7 +64,7 @@ class HistoricalDispositionTests(unittest.TestCase):
         default = self.service.baseline()["models"].get(code) or ("2026", "Summer", "Drop- 02")
         doc = Row(name=code, item_year=year or default[0], season=season or default[1], drop=drop or default[2],
                   check_permission=self.check_permission, evidence=[], stages=[])
-        for stage in self.service.DEPENDENCIES:
+        for stage in (*self.service.DEPENDENCIES, *self.service.RETIRED_STAGES):
             row = Row(stage=stage, status="Unknown", name=f"{code}|{stage}", parent=code)
             self.rows[row.name] = row
             doc.stages.append(row)
@@ -87,7 +87,7 @@ class HistoricalDispositionTests(unittest.TestCase):
                 result, _ = service.decide(doc, row, self.entry(doc, row.stage), set())
                 counts[result, service.baseline_disposition(doc, row.stage)] += 1
         self.assertEqual(counts, {
-            ("Close", service.CLOSED): 9, ("Close", service.CONFIRMED): 39,
+            ("Close", service.CLOSED): 7, ("Close", service.CONFIRMED): 23,
             ("Close", service.PLAN_READY): 1, ("Hold", service.CONFIRMED): 1,
             ("Hold", service.CLOSED): 1,
         })
@@ -138,11 +138,16 @@ class HistoricalDispositionTests(unittest.TestCase):
         self.assertEqual(row.historical_disposition, service.REOPENED)
         with self.assertRaisesRegex(ValueError, "historical disposition service"):
             service.protect_disposition(doc, previous)
+        doc.item_template = doc.name
+        self.service.item_display_by_template = lambda templates: {
+            doc.name: self.service.project_item_display("4- In Display", readable=True),
+        }
         self.frappe.get_list = lambda *a, **kw: [doc]
         self.frappe.get_all = lambda *a, **kw: doc.stages
         result = service.get_stage_dispositions(json.dumps([doc.name]))
-        self.assertNotIn(service.RETIRED_PRICE_STAGE, {r["stage"] for r in result["models"][0]["stages"]})
+        self.assertFalse(service.RETIRED_STAGES.intersection(r["stage"] for r in result["models"][0]["stages"]))
         self.assertEqual(result["counts"]["Action required"], 1)
+        self.assertTrue(result["models"][0]["item_display"]["display_complete"])
 
 
     def test_private_baseline_rejects_missing_or_changed_roster(self):

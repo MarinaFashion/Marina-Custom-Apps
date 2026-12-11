@@ -12,7 +12,7 @@ from .history import protect_disposition
 from .intake import validate_intake
 from .tracker import refresh_tracker
 from .valuation import valuation_readiness
-from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, RETIRED_PRICE_STAGE, validate_stage
+from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, RETIRED_STAGES, validate_stage
 
 
 class ProductLifecycle(Document):
@@ -23,8 +23,19 @@ class ProductLifecycle(Document):
         self.before_naming()
         present = {row.stage for row in self.stages or []}
         for name in DEPENDENCIES:
-            if name != RETIRED_PRICE_STAGE and name not in present:
+            if name not in present:
                 self.append("stages", {"stage": name, "status": "Unknown"})
+
+    def _validate_links(self):
+        # Historical references may no longer resolve. The controller separately
+        # guards every retired row against additions, changes and deletion.
+        stages, evidence = self.stages, self.evidence
+        try:
+            self.stages = [row for row in stages or [] if row.stage not in RETIRED_STAGES]
+            self.evidence = [row for row in evidence or [] if row.stage not in RETIRED_STAGES]
+            return super()._validate_links()
+        finally:
+            self.stages, self.evidence = stages, evidence
 
     def validate(self):
         previous = self.get_doc_before_save()
@@ -73,11 +84,12 @@ class ProductLifecycle(Document):
         validate_intake(self, previous)
 
         stage_rows = {row.stage: row for row in self.stages}
-        active = DEPENDENCIES.keys() - {RETIRED_PRICE_STAGE}
-        previous_retired = previous and any(row.stage == RETIRED_PRICE_STAGE for row in previous.stages)
-        if (len(stage_rows) != len(self.stages) or stage_rows.keys() - {RETIRED_PRICE_STAGE} != active
-            or bool(previous_retired) != (RETIRED_PRICE_STAGE in stage_rows)):
-            frappe.throw("Each Product Lifecycle stage must appear exactly once.")
+        previous_retired = {
+            row.stage: row for row in previous.stages if row.stage in RETIRED_STAGES
+        } if previous else {}
+        if (len(stage_rows) != len(self.stages) or stage_rows.keys() - RETIRED_STAGES != DEPENDENCIES.keys()
+            or stage_rows.keys() & RETIRED_STAGES != previous_retired.keys()):
+            frappe.throw("Each active stage must appear once and existing retired rows must be preserved.")
         protect_disposition(self, previous)
         statuses = {name: row.status for name, row in stage_rows.items()}
         today = getdate()
@@ -88,19 +100,19 @@ class ProductLifecycle(Document):
         approval = self._approval()
         evidence_by_stage = defaultdict(set)
         price_variant_ids = set()
-        historical_price_evidence = {
-            row.name: row for row in (previous.get("evidence") or []) if row.stage == RETIRED_PRICE_STAGE
+        retired_evidence = {
+            row.name: row for row in (previous.get("evidence") or []) if row.stage in RETIRED_STAGES
         } if previous else {}
-        retained = {record.name for record in self.evidence or [] if record.stage == RETIRED_PRICE_STAGE}
-        if retained != historical_price_evidence.keys():
-            frappe.throw("Preserve existing Magento Price Upload evidence in historical records.")
+        retained = {record.name for record in self.evidence or [] if record.stage in RETIRED_STAGES}
+        if retained != retired_evidence.keys():
+            frappe.throw("Preserve existing evidence for retired Product Lifecycle stages.")
         for record in self.evidence or []:
-            if record.stage == RETIRED_PRICE_STAGE:
-                prior_record = historical_price_evidence[record.name]
+            if record.stage in RETIRED_STAGES:
+                prior_record = retired_evidence[record.name]
                 if any(record.get(field) != prior_record.get(field) for field in (
-                    "source_date", "reference_doctype", "reference_name", "external_reference",
+                    "stage", "source_date", "reference_doctype", "reference_name", "external_reference", "notes",
                 )):
-                    frappe.throw("Historical Magento Price Upload evidence cannot be changed.")
+                    frappe.throw("Evidence for a retired Product Lifecycle stage cannot be changed.")
                 continue
             kind = self._validate_evidence(record, today)
             evidence_by_stage[record.stage].add(kind)
@@ -116,10 +128,10 @@ class ProductLifecycle(Document):
                 frappe.throw("ERP Price Upload requires matching Item Price evidence for every enabled variant.")
         prior = {row.stage: row for row in previous.stages} if previous else {}
         for name, row in stage_rows.items():
-            if name == RETIRED_PRICE_STAGE:
-                if any(row.get(field) != prior[name].get(field)
-                       for field in ("status", "exception_reason", "reviewed_at", "reviewed_by")):
-                    frappe.throw("Preserve the historical Magento Price Upload workflow row.")
+            if name in RETIRED_STAGES:
+                if any(row.get(field) != previous_retired[name].get(field)
+                       for field in ("name", "status", "exception_reason", "reviewed_at", "reviewed_by")):
+                    frappe.throw("Preserve the historical Product Lifecycle workflow row.")
                 continue
             try:
                 validate_stage(
