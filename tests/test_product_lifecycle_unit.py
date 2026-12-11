@@ -97,6 +97,7 @@ class DeskControllerContract(unittest.TestCase):
         doc.Document = Document
         utils = ModuleType("frappe.utils")
         utils.getdate = lambda value=None: value or date(2026, 12, 9)
+        utils.get_datetime = lambda value: value
         utils.now_datetime = lambda: datetime(2026, 12, 9, 12)
         mods = {
             "frappe": frappe, "frappe.model": ModuleType("frappe.model"),
@@ -216,6 +217,7 @@ class DeskControllerContract(unittest.TestCase):
         self.assertIsNone(self.model.qty_purchased)
         self.assertIsNone(self.model.received_qty)
         self.assertIsNone(self.model.total_value_sar)
+        self.assertEqual(self.model.valuation_readiness_status, "Pending")
         self.model.dispatch_to_all_stores = "Large"
         with self.assertRaisesRegex(ValueError, "Yes, No, or blank"):
             self.model.validate()

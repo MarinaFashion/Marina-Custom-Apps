@@ -21,8 +21,28 @@ frappe.ui.form.on("Product Lifecycle", {
     },
     refresh(frm) {
         frm.get_field("design_code")?.$input?.attr({inputmode: "numeric", pattern: "[0-9]{10}"});
+        return show_valuation_readiness(frm);
     },
 });
+
+async function show_valuation_readiness(frm) {
+    const target = frm.get_field("valuation_readiness_preview")?.$wrapper?.get(0);
+    if (!target) return;
+    const current = frm.doc;
+    target.textContent = "";
+    if (frm.is_new() || !current.valuation_audit_reference) return;
+    target.textContent = __("Checking current ERP valuation readiness…");
+    try {
+        const {message} = await frappe.call({
+            method: "marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.valuation.get_valuation_readiness",
+            args: {model_code: current.name},
+            type: "GET",
+        });
+        if (frm.doc === current) target.textContent = message.status + " · " + message.detail;
+    } catch {
+        if (frm.doc === current) target.textContent = __("Current valuation could not be checked. Saved fields show the last check.");
+    }
+}
 
 function remember_design_code(frm) {
     if (!frm.is_new()) {
