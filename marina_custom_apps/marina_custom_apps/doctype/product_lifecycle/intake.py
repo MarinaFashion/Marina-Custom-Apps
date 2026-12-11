@@ -5,6 +5,8 @@ import re
 import frappe
 from frappe.utils import getdate
 
+from .image import item_has_https_image
+
 
 YEAR = re.compile(r"[0-9]{4}")
 DESIGN_CODE = re.compile(r"[0-9]{10}")
@@ -14,9 +16,11 @@ MARGIN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 PHOTO = re.compile(r"/(?:private/)?files/[^\\\r\n]+")
 
 
-def validate_intake(doc, previous):
+def validate_intake(doc, previous, *, item_image=None):
     picture = doc.get("intake_picture")
-    if (not previous or picture) and not PHOTO.fullmatch(picture or ""):
+    if not previous and not picture and not item_has_https_image(item_image):
+        frappe.throw("Attach a Model Picture to save a new Product Lifecycle record.")
+    if picture and (not isinstance(picture, str) or not PHOTO.fullmatch(picture)):
         frappe.throw("Attach a Model Picture to save a new Product Lifecycle record.")
     if picture and (not previous or previous.get("intake_picture") != picture):
         if not frappe.db.exists("File", {"file_url": picture, "is_folder": 0}):

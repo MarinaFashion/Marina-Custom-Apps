@@ -81,7 +81,7 @@ class ProductLifecycle(Document):
             lifecycle_image(item_image, self.get("intake_picture"))
             or lifecycle_image(None, self.get("classification_photo"))
         )
-        validate_intake(self, previous)
+        validate_intake(self, previous, item_image=item_image)
 
         stage_rows = {row.stage: row for row in self.stages}
         previous_retired = {

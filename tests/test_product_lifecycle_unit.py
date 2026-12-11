@@ -309,6 +309,73 @@ class DeskControllerContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "between 0 and 100"):
             self.model.validate()
 
+    def use_linked_item_image(self, image, *, item_code=None, readable_image=True):
+        self.model.before_validate()
+        self.model.item_template = self.model.model_code
+        values = {"image": image, "attributes": [SimpleNamespace(attribute="Size")]}
+        item = SimpleNamespace(
+            has_variants=1, variant_of=None, item_code=item_code or self.model.model_code,
+            get=values.get, check_permission=lambda permission: None,
+            has_permlevel_access_to=lambda field: readable_image,
+            meta=SimpleNamespace(get_field=lambda name: SimpleNamespace(permlevel=int(name == "image"))),
+        )
+        self.frappe.get_doc = lambda *args: item
+        return item
+
+    def test_new_linked_item_reuses_https_photo_without_file_or_duplicate_upload(self):
+        self.model.intake_picture = None
+        image = "https://images.example.com/products/R27-C033-1A.jpg?version=2"
+        self.use_linked_item_image(image)
+        self.frappe.db.exists = lambda *args: self.fail("Linked HTTPS must not look up File")
+        self.model.validate()
+        self.assertIsNone(self.model.intake_picture)
+        self.assertEqual(self.model.classification_image, image)
+
+    def test_missing_unreadable_or_malformed_item_image_cannot_satisfy_intake(self):
+        self.model.intake_picture = None
+        for url in (None, "https:///photo.jpg", "https://user@example.com/photo.jpg",
+                    "https://example.com:bad/photo.jpg", "https://exam ple.com/photo.jpg",
+                    "http://example.com/photo.jpg", "ftp://example.com/photo.jpg", "/files/card.jpg"):
+            with self.subTest(url=url):
+                self.use_linked_item_image(url)
+                with self.assertRaisesRegex(ValueError, "Attach a Model Picture"):
+                    self.model.validate()
+        self.use_linked_item_image("https://images.example.com/model.jpg", readable_image=False)
+        with self.assertRaisesRegex(ValueError, "Attach a Model Picture"):
+            self.model.validate()
+
+    def test_unlinked_or_mismatched_item_cannot_supply_external_intake_picture(self):
+        photo = "https://images.example.com/model.jpg"
+        self.model.intake_picture = photo
+        self.model.before_validate()
+        self.model.classification_image = photo
+        with self.assertRaisesRegex(ValueError, "Attach a Model Picture"):
+            self.model.validate()
+        self.model.intake_picture = None
+        self.use_linked_item_image(photo, item_code="OTHER-MODEL")
+        with self.assertRaisesRegex(ValueError, "exact model code"):
+            self.model.validate()
+        item = self.use_linked_item_image(photo)
+        def deny(permission):
+            raise PermissionError(permission)
+        item.check_permission = deny
+        with self.assertRaises(PermissionError):
+            self.model.validate()
+
+    def test_linked_item_does_not_allow_an_arbitrary_manual_photo_and_file_rules_hold(self):
+        self.use_linked_item_image("https://images.example.com/card.jpg")
+        self.model.intake_picture = "https://images.example.com/manual.jpg"
+        with self.assertRaisesRegex(ValueError, "Attach a Model Picture"):
+            self.model.validate()
+        self.model.intake_picture = "/private/files/model.jpg"
+        self.frappe.db.exists = lambda *args: False
+        with self.assertRaisesRegex(ValueError, "Upload the Model Picture"):
+            self.model.validate()
+        self.use_linked_item_image(None)
+        self.frappe.db.exists = lambda doctype, filters: doctype == "File" and filters["file_url"] == self.model.intake_picture
+        self.model.validate()
+        self.assertEqual(self.model.classification_image, self.model.intake_picture)
+
     def test_item_card_conflicts_are_computed_without_writes(self):
         self.model.before_validate()
         self.model.item_template = self.model.model_code

@@ -7,6 +7,24 @@ def lifecycle_image(item_image, fallback):
     return _image_url(item_image) or _image_url(fallback, local_only=True) or ""
 
 
+def item_has_https_image(value):
+    image = _image_url(value)
+    if not image:
+        return False
+    try:
+        url = urlsplit(image)
+        # Accessing port rejects malformed authorities. No URL is fetched.
+        port = url.port
+        return (
+            url.scheme == "https"
+            and bool(url.hostname and url.hostname.strip("."))
+            and (port is None or port > 0)
+            and not any(char.isspace() or char == "%" for char in url.netloc)
+        )
+    except ValueError:
+        return False
+
+
 def _image_url(value, *, local_only=False):
     if not isinstance(value, str):
         return None
