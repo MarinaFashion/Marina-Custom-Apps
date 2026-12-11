@@ -16,10 +16,6 @@ from openpyxl.styles import (
 )
 from openpyxl.utils import get_column_letter
 
-from marina_custom_apps.dc_dispatch.services.allocation import (
-    related_set_violations,
-)
-from marina_custom_apps.dc_dispatch.services.related_set_exception_service import check_related_sets, scope
 from marina_custom_apps.dc_dispatch.services.dispatch_matrix_service import (
     build_dispatch_matrix,
 )
@@ -32,6 +28,7 @@ from marina_custom_apps.dc_dispatch.services.size_performance_service import (
 from marina_custom_apps.dc_dispatch.services.run_service import (
     assert_calculation_inputs_unchanged,
     assert_stock_snapshot,
+    check_related_sets,
     validate_current_proposal,
 )
 
@@ -139,7 +136,7 @@ def export_proposal(run):
     frappe.local.response.type = "binary"
 
 
-def import_proposal(run, *, preview_exceptions=False):
+def import_proposal(run):
     """Import the editable Simple Allocation matrix as Final Qty.
 
     User-facing rules:
@@ -445,8 +442,6 @@ def import_proposal(run, *, preview_exceptions=False):
 
             validation_rows.append(
                 {
-                    "name": original.name,
-                    "item_code": original.item_code,
                     "store_warehouse": (
                         original.store_warehouse
                     ),
@@ -523,9 +518,8 @@ def import_proposal(run, *, preview_exceptions=False):
             "<br>".join(stock_errors[:50])
         )
 
-    # Preserve the Related Set integrity rule. Tier Min/Max are
-    # intentionally NOT validated here because manual review is
-    # allowed to override them.
+    # Check membership before writing. The post-import validator displays
+    # incomplete-store warnings once, after the remaining hard checks.
     expected_members = defaultdict(set)
     for row in run.items:
         if row.related_set:
@@ -533,9 +527,7 @@ def import_proposal(run, *, preview_exceptions=False):
                 row.related_set
             ].add(row.item_template)
 
-    if preview_exceptions:
-        return scope(run, validation_rows, related_set_violations(validation_rows, expected_members), content)
-    check_related_sets(run, validation_rows, expected_members, content)
+    check_related_sets(validation_rows, expected_members, warn=False)
 
     # Promote the reviewed style total to the run's current Dispatch Target.
     # This makes Dispatch % an initial planning input while still allowing

@@ -57,7 +57,6 @@
     "background_job_result",
     "proposal_section",
     "proposal_file",
-    "related_set_exception_approval",
     "proposal_summary",
     "stock_snapshot_hash",
     "calculation_input_hash",
@@ -380,14 +379,6 @@
       "fieldname": "proposal_file",
       "fieldtype": "Attach",
       "label": "Reviewed Proposal Workbook"
-    },
-    {
-      "fieldname": "related_set_exception_approval",
-      "fieldtype": "Code",
-      "label": "Approved Related Set Exceptions",
-      "options": "JSON",
-      "read_only": 1,
-      "no_copy": 1
     },
     {
       "fieldname": "proposal_summary",

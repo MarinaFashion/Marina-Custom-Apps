@@ -12,11 +12,6 @@ class DCDispatchRun(Document):
         self._apply_defaults()
 
     def validate(self):
-        previous = self.get_doc_before_save()
-        saved_approval = previous.get("related_set_exception_approval") if previous else None
-        if (self.get("related_set_exception_approval") or "") != (saved_approval or ""):
-            if not self.flags.get("approving_related_set_exceptions"):
-                frappe.throw(_("Record Related Set exceptions through the reviewed workbook approval action."))
         self._validate_dates()
         self._validate_size_performance()
         self._validate_growth_forecast()

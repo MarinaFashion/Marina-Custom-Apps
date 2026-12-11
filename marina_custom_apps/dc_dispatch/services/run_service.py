@@ -13,8 +13,8 @@ from marina_custom_apps.dc_dispatch.services.allocation import (
     StoreInput,
     allocate_style,
     choose_related_set_stores,
+    related_set_issues,
 )
-from marina_custom_apps.dc_dispatch.services.related_set_exception_service import check_related_sets
 from marina_custom_apps.dc_dispatch.services.metadata import (
     ALLOWED_FIELDTYPES,
     item_field_map,
@@ -390,7 +390,6 @@ def validate_current_proposal(run):
         "DC Dispatch Proposal Line",
         filters={"run": run.name, "revision": run.revision},
         fields=[
-            "name",
             "store_warehouse",
             "item_template",
             "item_code",
@@ -404,8 +403,6 @@ def validate_current_proposal(run):
     for row in run.items:
         if row.related_set:
             expected_members[row.related_set].add(row.item_template)
-    check_related_sets(run, lines, expected_members)
-
     final_by_variant = defaultdict(int)
     for line in lines:
         quantity = 0 if line.exclude else int(line.final_qty or 0)
@@ -424,6 +421,19 @@ def validate_current_proposal(run):
     for item_code, quantity in final_by_variant.items():
         if quantity > snapshots.get(item_code, 0):
             frappe.throw(_("Final quantity for {0} exceeds the DC stock snapshot.").format(item_code))
+    check_related_sets(lines, expected_members)
+
+
+def check_related_sets(rows, expected_members, *, warn=True):
+    issues = related_set_issues(rows, expected_members)
+    errors = [frappe.utils.escape_html(message) for message, unexpected in issues if unexpected]
+    if errors:
+        frappe.throw("<br>".join(errors))
+    if warn and issues:
+        warnings = [frappe.utils.escape_html(message) for message, _unexpected in issues]
+        frappe.msgprint(
+            "<br>".join(warnings), title=_("Incomplete Related Sets"), indicator="orange",
+        )
 
 
 def assert_stock_snapshot(run):
