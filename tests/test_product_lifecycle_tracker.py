@@ -1,6 +1,8 @@
 import importlib
+import json
 import sys
 import unittest
+from datetime import date
 from decimal import Decimal
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -11,14 +13,60 @@ class Row(SimpleNamespace):
         return getattr(self, key, None)
 
 
+class FrappeRow(dict):
+    __getattr__ = dict.get
+
+
 class TrackerTests(unittest.TestCase):
     def setUp(self):
         name = "marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.tracker"
         utils = ModuleType("frappe.utils")
-        utils.getdate = lambda date: date
-        with patch.dict(sys.modules, {"frappe": ModuleType("frappe"), "frappe.utils": utils}):
+        self.today = date(2026, 12, 11)
+        utils.getdate = lambda value=None: date.fromisoformat(value) if value else self.today
+        self.frappe = ModuleType("frappe")
+        self.frappe.whitelist = lambda **kwargs: lambda function: function
+        self.frappe.has_permission = lambda *args: True
+        self.frappe.PermissionError = PermissionError
+        self.frappe.parse_json = json.loads
+        self.frappe.throw = self.fail
+        self.frappe.get_list = self.get_list
+        self.frappe.db = SimpleNamespace(count=lambda dt, filters: len(self.get_list(dt, filters)))
+        with patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": utils}):
             self.tracker = importlib.import_module(name)
         self.addCleanup(sys.modules.pop, name, None)
+        self.records = {
+            "Product Lifecycle": [{"name": "MODEL", "model_code": "MODEL", "item_template": "MODEL",
+                                   "approved_price_sar": 209, "price_effective_date": "2027-01-01"}],
+            "Item": [
+                {"name": "MODEL", "item_code": "MODEL", "has_variants": 1, "disabled": 0},
+                {"name": "MODEL-S", "variant_of": "MODEL", "disabled": 0, "stock_uom": "Nos"},
+                {"name": "MODEL-M", "variant_of": "MODEL", "disabled": 0, "stock_uom": "Nos"},
+                {"name": "MODEL-L", "variant_of": "MODEL", "disabled": 1, "stock_uom": "Nos"},
+            ],
+            "Item Price": [self.price("MODEL-S"), self.price("MODEL-M")],
+        }
+
+    @staticmethod
+    def price(item, **overrides):
+        return {
+            "name": f"IP-{item}", "item_code": item, "price_list_rate": 209,
+            "price_list": "Standard Selling", "currency": "SAR", "selling": 1, "buying": 0,
+            "uom": "Nos", "valid_from": None, "valid_upto": None,
+            "customer": None, "supplier": None, "batch_no": None, "packing_unit": 0,
+            **overrides,
+        }
+
+    def get_list(self, doctype, filters, fields=None, **kwargs):
+        def matches(row, key, value):
+            return row.get(key) in value[1] if isinstance(value, tuple) else row.get(key) == value
+
+        return [
+            FrappeRow({key: row[key] for key in fields if key in row}) if fields else row
+            for row in self.records[doctype] if all(matches(row, k, v) for k, v in filters.items())
+        ]
+
+    def readiness(self):
+        return self.tracker.get_selling_price_readiness('["MODEL"]')["models"][0]
 
     def test_value_precedence_and_known_zero(self):
         total = self.tracker.total_value
@@ -59,3 +107,42 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(compare(variants, [small, medium], Decimal(209)), "Not Matched")
         conflict = Row(item_code="MODEL-M", uom="Nos", price_list_rate=209)
         self.assertEqual(compare(variants, [small, medium, conflict], Decimal(209)), "Pending")
+
+
+    def test_active_records_ignore_planned_date_and_provide_exact_evidence(self):
+        self.records["Item Price"].extend([
+            self.price("MODEL-S", valid_from="2026-12-12"),
+            self.price("MODEL-S", valid_upto="2026-12-10"),
+            self.price("MODEL-S", customer="Specific Customer"),
+            self.price("MODEL-S", uom="Box"),
+            self.price("MODEL-S", currency="USD"),
+        ])
+        self.records["Item Price"][0]["valid_from"] = "2026-12-11"
+        self.records["Item Price"][1]["valid_upto"] = "2026-12-11"
+        result = self.readiness()
+        self.assertEqual(result["status"], "Matched")
+        self.assertEqual({r["item_price"] for r in result["evidence"]}, {"IP-MODEL-M", "IP-MODEL-S"})
+        self.assertEqual(self.records["Product Lifecycle"][0]["price_effective_date"], "2027-01-01")
+
+    def test_missing_and_overlapping_eligible_records_are_pending(self):
+        original = self.records["Item Price"].copy()
+        self.records["Item Price"].append(self.price("MODEL-S", name="IP-DUPLICATE"))
+        self.assertIn("1 overlapping", self.readiness()["detail"])
+        self.records["Item Price"] = original[:1]
+        self.assertIn("1 missing", self.readiness()["detail"])
+
+    def test_price_change_reconciles_current_state(self):
+        self.records["Product Lifecycle"][0]["approved_price_sar"] = 219
+        self.assertEqual(self.readiness()["status"], "Not Matched")
+        self.records["Product Lifecycle"][0]["approved_price_sar"] = None
+        self.assertEqual(self.readiness()["status"], "Pending")
+
+    def test_partial_scope_or_denied_fields_do_not_expose_evidence(self):
+        self.frappe.db.count = lambda dt, filters: len(self.get_list(dt, filters)) + (dt == "Item Price")
+        result = self.readiness()
+        self.assertEqual(result["status"], "Pending")
+        self.assertEqual(result["evidence"], [])
+        self.frappe.has_permission = lambda *args: False
+        self.assertEqual(self.readiness()["status"], "Pending")
+        self.records["Product Lifecycle"].clear()
+        self.assertEqual(self.tracker.get_selling_price_readiness('["MODEL"]')["models"], [])

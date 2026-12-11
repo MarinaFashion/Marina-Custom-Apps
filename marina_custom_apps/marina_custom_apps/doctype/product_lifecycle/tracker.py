@@ -1,5 +1,8 @@
 """Read-only ERP reconciliation for the tracker fields on Product Lifecycle."""
 
+from collections import defaultdict
+import re
+
 from decimal import Decimal, InvalidOperation
 
 import frappe
@@ -50,10 +53,10 @@ def refresh_tracker(doc, approval, today):
     doc.qty_purchased = as_text(ordered)
     doc.received_qty = as_text(received)
     approved = number(doc.approved_price_sar) if approval else None
-    doc.price_list_status = "Pending"
-    if approved is not None and doc.get("item_template"):
-        effective = getdate(doc.price_effective_date) if doc.get("price_effective_date") else today
-        doc.price_list_status = _price_status(item_code, approved, effective, notes)
+    result = reconcile_selling_prices([doc], today)[doc.model_code]
+    doc.price_list_status = result["status"]
+    if result["status"] != "Matched":
+        notes.append(result["detail"])
     doc.total_value_sar = as_text(total_value(approved, number(doc.get("proposed_price_sar")), received, ordered))
     doc.tracker_reconciliation = "\n".join(notes) or None
 
@@ -118,39 +121,133 @@ def _sum_or_blank(values):
     return sum(values, Decimal(0)) if values and all(value is not None for value in values) else None
 
 
+MAX_MODELS = 50
+MAX_ROWS = 5000
+PRICE_FIELDS = [
+    "name", "item_code", "price_list_rate", "uom", "valid_from", "valid_upto",
+    "customer", "supplier", "batch_no", "packing_unit",
+]
+
+
+def _pending(detail):
+    return {"status": "Pending", "detail": detail, "evidence": []}
+
+
 def compare_prices(variants, prices, approved):
-    candidates = {name: set() for name in variants}
-    for row in prices:
-        if row.item_code in candidates and row.uom == variants[row.item_code]:
-            rate = number(row.price_list_rate)
-            if rate is not None:
-                candidates[row.item_code].add(rate)
-    if not candidates or any(len(rates) != 1 for rates in candidates.values()):
-        return "Pending"
-    return "Matched" if all(rates == {approved} for rates in candidates.values()) else "Not Matched"
+    return _price_result(variants, prices, approved)["status"]
 
 
-def _price_status(item_code, approved, effective, notes):
-    if not (frappe.has_permission("Item", "read") and frappe.has_permission("Item Price", "read")):
-        notes.append("ERP price comparison requires Item and Item Price read access.")
-        return "Pending"
-    variants = {
-        row.name: row.stock_uom
-        for row in frappe.get_list("Item", filters={"variant_of": item_code, "disabled": 0},
-                                   fields=["name", "stock_uom"], limit_page_length=0)
-    }
+def _price_result(variants, prices, approved):
     if not variants:
-        return "Pending"
-    prices = frappe.get_list(
-        "Item Price", fields=["item_code", "price_list_rate", "uom", "valid_from", "valid_upto",
-                              "customer", "supplier", "batch_no", "packing_unit"],
-        filters={"item_code": ("in", sorted(variants)), "price_list": "Standard Selling",
-                 "currency": "SAR", "selling": 1, "buying": 0}, limit_page_length=0,
+        return _pending("No enabled variants were found for the exact Item Template.")
+    if not approved or approved <= 0:
+        return _pending("An approved SAR price is required.")
+    candidates = {code: [] for code in variants}
+    for row in prices:
+        if row.item_code in candidates and variants[row.item_code] and row.uom == variants[row.item_code]:
+            candidates[row.item_code].append(row)
+    missing = sum(not rows for rows in candidates.values())
+    overlapping = sum(len(rows) > 1 for rows in candidates.values())
+    invalid = sum(
+        len(rows) == 1 and not (number(rows[0].price_list_rate) or 0) > 0
+        for rows in candidates.values()
     )
-    valid = [row for row in prices if not any(row.get(k) for k in ("customer", "supplier", "batch_no", "packing_unit"))
-             and (not row.get("valid_from") or getdate(row.valid_from) <= effective)
-             and (not row.get("valid_upto") or getdate(row.valid_upto) >= effective)]
-    status = compare_prices(variants, valid, approved)
-    if status == "Pending":
-        notes.append("One or more enabled variants have missing or conflicting ERP selling prices.")
-    return status
+    if missing or overlapping or invalid:
+        return _pending(
+            f"Active variant prices: {missing} missing, {overlapping} overlapping, {invalid} invalid."
+        )
+    evidence = [{"item_code": code, "item_price": rows[0].get("name")}
+                for code, rows in sorted(candidates.items())]
+    differences = sum(number(rows[0].price_list_rate) != approved for rows in candidates.values())
+    if differences:
+        return {"status": "Not Matched", "detail": f"{differences} active variant price(s) differ from the approved price.",
+                "evidence": evidence}
+    return {"status": "Matched", "detail": f"All {len(variants)} active variant prices match the approved price.",
+            "evidence": evidence}
+
+
+def _complete_rows(doctype, filters, fields):
+    rows = frappe.get_list(doctype, filters=filters, fields=fields, limit_page_length=MAX_ROWS + 1)
+    # An unreadable or partial price roster cannot prove uniqueness or full coverage.
+    if len(rows) > MAX_ROWS or len(rows) != frappe.db.count(doctype, filters=filters):
+        raise frappe.PermissionError
+    if any(not set(fields).issubset(row) for row in rows):
+        raise frappe.PermissionError
+    return rows
+
+
+def reconcile_selling_prices(docs, today):
+    """Compare the live eligible prices, independent of stage and launch dates."""
+    results = {}
+    eligible = {}
+    for doc in docs:
+        approved = number(doc.get("approved_price_sar"))
+        if not approved or approved <= 0:
+            results[doc.model_code] = _pending("A readable positive approved SAR price is required.")
+        elif not doc.get("item_template"):
+            results[doc.model_code] = _pending("Link the exact ERP Item Template to check its prices.")
+        else:
+            eligible[doc.model_code] = (doc.item_template, approved)
+    if not eligible:
+        return results
+
+    try:
+        if not (frappe.has_permission("Item", "read") and frappe.has_permission("Item Price", "read")):
+            raise frappe.PermissionError
+        templates = sorted({template for template, _ in eligible.values()})
+        item_templates = {
+            row.name: row.item_code for row in _complete_rows(
+                "Item", {"name": ("in", templates), "has_variants": 1, "disabled": 0},
+                ["name", "item_code"],
+            )
+        }
+        variants = defaultdict(dict)
+        for row in _complete_rows(
+            "Item", {"variant_of": ("in", templates), "disabled": 0},
+            ["name", "variant_of", "stock_uom"],
+        ):
+            variants[row.variant_of][row.name] = row.stock_uom
+        codes = sorted(code for rows in variants.values() for code in rows)
+        prices = defaultdict(list)
+        if codes:
+            rows = _complete_rows(
+                "Item Price",
+                {"item_code": ("in", codes), "price_list": "Standard Selling",
+                 "currency": "SAR", "selling": 1, "buying": 0},
+                PRICE_FIELDS,
+            )
+            for row in rows:
+                if (not any(row.get(key) for key in ("customer", "supplier", "batch_no", "packing_unit"))
+                    and (not row.valid_from or getdate(row.valid_from) <= today)
+                    and (not row.valid_upto or getdate(row.valid_upto) >= today)):
+                    prices[row.item_code].append(row)
+    except frappe.PermissionError:
+        results.update({code: _pending("The full ERP Item and Item Price scope could not be verified.")
+                        for code in eligible})
+        return results
+
+    for code, (template, approved) in eligible.items():
+        if item_templates.get(template) != code:
+            results[code] = _pending("The linked Item Template does not match this enabled model.")
+            continue
+        rows = variants[template]
+        results[code] = _price_result(rows, (price for item in rows for price in prices[item]), approved)
+    return results
+
+
+@frappe.whitelist(methods=["GET"])
+def get_selling_price_readiness(model_codes):
+    """Return current ERP price evidence for up to 50 explicit model codes."""
+    codes = frappe.parse_json(model_codes)
+    if (not isinstance(codes, list) or not 1 <= len(codes) <= MAX_MODELS
+        or any(not isinstance(code, str) or not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{0,63}", code)
+               for code in codes) or len(set(codes)) != len(codes)):
+        frappe.throw("Supply 1 to 50 distinct exact Product Lifecycle model codes.")
+    docs = frappe.get_list(
+        "Product Lifecycle", filters={"name": ("in", codes)},
+        fields=["name", "model_code", "item_template", "approved_price_sar"], limit_page_length=MAX_MODELS,
+    )
+    today = getdate()
+    results = reconcile_selling_prices(docs, today)
+    return {"as_of": today.isoformat(),
+            "models": [{"model_code": code, **results[code]} for code in codes if code in results]}
