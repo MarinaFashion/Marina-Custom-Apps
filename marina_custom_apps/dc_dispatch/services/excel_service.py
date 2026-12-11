@@ -146,6 +146,10 @@ def import_proposal(run):
         matrix;
       - the hard stock ceiling remains the DC Stock Snapshot per variant.
     """
+    from marina_custom_apps.dc_dispatch.services.planning_guard_service import REVIEWED_EXCEL
+
+    run.check_permission("write")
+
     if run.status not in {
         "Calculated",
         "Proposal Imported",
@@ -330,7 +334,7 @@ def import_proposal(run):
             or ""
         ).strip()
 
-        revision = cint(
+        revision = (
             sheet.cell(
                 row_number,
                 headers["__Revision"],
@@ -339,7 +343,8 @@ def import_proposal(run):
 
         if (
             run_id != run.name
-            or revision != cint(run.revision)
+            or isinstance(revision, bool)
+            or str(revision) != str(run.revision)
         ):
             errors.append(
                 f"Row {row_number}: Run ID or Revision does not "
@@ -390,6 +395,8 @@ def import_proposal(run):
             ).value
 
             try:
+                if isinstance(value, bool):
+                    raise ValueError
                 number = float(
                     0
                     if value in (None, "")
@@ -431,7 +438,7 @@ def import_proposal(run):
                 # Zero Final Qty is sufficient; the old Exclude column
                 # is no longer part of the user workflow.
                 "exclude": 0,
-                "override_reason": "",
+                "override_reason": REVIEWED_EXCEL,
             }
 
             row_total += quantity
@@ -555,7 +562,6 @@ def import_proposal(run):
     # promoted to the reviewed final style total. Variant stock remains the
     # hard ceiling.
     validate_current_proposal(run)
-
     return {
         "lines": len(imported),
         "variants": len(expected_rows),

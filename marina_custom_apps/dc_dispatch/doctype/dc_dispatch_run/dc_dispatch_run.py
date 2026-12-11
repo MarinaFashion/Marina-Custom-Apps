@@ -112,11 +112,9 @@ class DCDispatchRun(Document):
     def _sync_target_quantities(self):
         """Keep Target Qty aligned with Available DC Qty x Dispatch %.
 
-        Proposal Imported is excluded because its Target Qty is intentionally
-        promoted from the reviewed Excel matrix and becomes the authoritative
-        final style target.
+        Keep the accepted target through approval and Material Request creation.
         """
-        if self.status == "Proposal Imported":
+        if self.status in {"Proposal Imported", "Approved", "Material Requests Created"}:
             return
 
         for row in self.items:

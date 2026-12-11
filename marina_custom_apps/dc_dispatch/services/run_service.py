@@ -375,6 +375,7 @@ def calculate_proposal(run):
 
 def approve_proposal(run):
     _require_stock_manager()
+    run.check_permission("write")
     if run.status not in {"Calculated", "Proposal Imported"}:
         frappe.throw(_("Only a calculated or imported proposal can be approved."))
     assert_calculation_inputs_unchanged(run)
@@ -386,6 +387,10 @@ def approve_proposal(run):
 
 
 def validate_current_proposal(run):
+    from marina_custom_apps.dc_dispatch.services.planning_guard_service import (
+        is_reviewed_excel, validate_proposal_tier_rules,
+    )
+
     lines = frappe.get_all(
         "DC Dispatch Proposal Line",
         filters={"run": run.name, "revision": run.revision},
@@ -396,19 +401,45 @@ def validate_current_proposal(run):
             "related_set",
             "final_qty",
             "exclude",
+            "override_reason",
+            "suggested_qty",
+            "source_warehouse",
+            "transit_warehouse",
         ],
         limit_page_length=0,
     )
+    if not lines:
+        frappe.throw(_("No proposal lines exist for the current revision."))
+    stores = {row.store_warehouse: row.transit_warehouse for row in run.store_rules
+              if row.decision != "Exclude"}
+    templates = {row.item_template for row in run.items}
+    seen = set()
+    planned_by_store = defaultdict(int)
+    final_by_store = defaultdict(int)
+    final_by_model = defaultdict(int)
     expected_members = defaultdict(set)
     for row in run.items:
         if row.related_set:
             expected_members[row.related_set].add(row.item_template)
     final_by_variant = defaultdict(int)
     for line in lines:
-        quantity = 0 if line.exclude else int(line.final_qty or 0)
-        if quantity < 0:
-            frappe.throw(_("Final quantities cannot be negative."))
+        key = (line.item_code, line.store_warehouse)
+        if not line.item_code or key in seen or line.item_template not in templates:
+            frappe.throw(_("Invalid or duplicate proposal line for {0} at {1}.").format(*key))
+        seen.add(key)
+        if (not stores.get(line.store_warehouse)
+            or stores[line.store_warehouse] != line.transit_warehouse
+            or line.source_warehouse != run.source_warehouse):
+            frappe.throw(_("Invalid proposal warehouse route for {0} at {1}.").format(*key))
+        raw_quantity = line.final_qty or 0
+        if raw_quantity < 0 or raw_quantity != int(raw_quantity):
+            frappe.throw(_("Final quantities must be nonnegative whole numbers."))
+        quantity = 0 if line.exclude else int(raw_quantity)
         final_by_variant[line.item_code] += quantity
+        final_by_model[line.item_template] += quantity
+        store_model = (line.store_warehouse, line.item_template)
+        planned_by_store[store_model] += int(line.suggested_qty or 0)
+        final_by_store[store_model] += quantity
     snapshots = {
         row.item_code: floor(flt(row.actual_qty))
         for row in frappe.get_all(
@@ -419,14 +450,56 @@ def validate_current_proposal(run):
         )
     }
     for item_code, quantity in final_by_variant.items():
-        if quantity > snapshots.get(item_code, 0):
+        if item_code not in snapshots or quantity > snapshots[item_code]:
             frappe.throw(_("Final quantity for {0} exceeds the DC stock snapshot.").format(item_code))
-    check_related_sets(lines, expected_members)
+    reviewed = is_reviewed_excel(run, lines)
+    check_related_sets(lines, expected_members, strict=not reviewed)
+    validate_proposal_tier_rules(run, lines=lines, show_warnings=True)
+    if reviewed:
+        deviations = []
+        for row in run.items:
+            percentage = flt(row.dispatch_percentage)
+            target = int(flt(row.dc_qty) * percentage / 100 + 0.5)
+            actual = final_by_model[row.item_template]
+            if target != actual:
+                deviations.append(f"{row.item_template}: target {target} at {percentage:g}%, reviewed {actual}.")
+        for (store, model), quantity in sorted(final_by_store.items()):
+            planned = planned_by_store[store, model]
+            if bool(planned) != bool(quantity):
+                deviations.append(f"{store} / {model}: proposed {planned}, reviewed {quantity}.")
+        if deviations:
+            frappe.msgprint(
+                "<br>".join(frappe.utils.escape_html(message) for message in deviations),
+                title=_("Reviewed Excel: targets and store coverage"), indicator="orange",
+            )
 
 
-def check_related_sets(rows, expected_members, *, warn=True):
+def assert_current_warehouse_routes(run, lines, settings):
+    """Confirm the current ERP warehouses still match the approved route."""
+    stores = {line.store_warehouse for line in lines}
+    names = stores | {line.transit_warehouse for line in lines}
+    names.add(run.source_warehouse)
+    warehouses = {
+        row.name: row for row in frappe.get_all(
+            "Warehouse",
+            filters={"name": ["in", sorted(names)], "company": run.company, "disabled": 0, "is_group": 0},
+            fields=["name", settings.warehouse_is_store_field, settings.warehouse_transit_field],
+            limit_page_length=0,
+        )
+    }
+    invalid = names - warehouses.keys()
+    if invalid:
+        frappe.throw(_("Invalid or disabled dispatch warehouses: {0}.").format(", ".join(sorted(invalid))))
+    for line in lines:
+        store = warehouses[line.store_warehouse]
+        if (not store.get(settings.warehouse_is_store_field)
+            or store.get(settings.warehouse_transit_field) != line.transit_warehouse):
+            frappe.throw(_("Current transit route for {0} does not match the approved proposal.").format(store.name))
+
+
+def check_related_sets(rows, expected_members, *, warn=True, strict=False):
     issues = related_set_issues(rows, expected_members)
-    errors = [frappe.utils.escape_html(message) for message, unexpected in issues if unexpected]
+    errors = [frappe.utils.escape_html(message) for message, unexpected in issues if unexpected or strict]
     if errors:
         frappe.throw("<br>".join(errors))
     if warn and issues:

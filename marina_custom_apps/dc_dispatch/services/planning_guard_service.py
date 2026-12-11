@@ -6,7 +6,6 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from marina_custom_apps.dc_dispatch.services import background_service
 from marina_custom_apps.dc_dispatch.services import tier_service
 
 
@@ -77,7 +76,16 @@ def sync_store_limits_from_tier(doc, persist=False):
         )
 
 
-def validate_proposal_tier_rules(doc):
+REVIEWED_EXCEL = "Imported from reviewed Excel"
+
+
+def is_reviewed_excel(doc, lines):
+    return doc.status != "Calculated" and bool(lines) and all(
+        line.get("override_reason") == REVIEWED_EXCEL for line in lines
+    )
+
+
+def validate_proposal_tier_rules(doc, *, lines=None, show_warnings=False):
     """Reject any positive store/style allocation that breaks Tier Min/Max.
 
     A store either receives zero for the style, or every available variant in
@@ -86,23 +94,17 @@ def validate_proposal_tier_rules(doc):
     if not doc.revision or doc.status not in PROPOSAL_STATUSES:
         return
 
-    lines = frappe.get_all(
-        "DC Dispatch Proposal Line",
-        filters={
-            "run": doc.name,
-            "revision": doc.revision,
-        },
-        fields=[
-            "store_warehouse",
-            "item_template",
-            "item_code",
-            "final_qty",
-            "exclude",
-        ],
-        limit_page_length=0,
-    )
+    if lines is None:
+        lines = frappe.get_all(
+            "DC Dispatch Proposal Line",
+            filters={"run": doc.name, "revision": doc.revision},
+            fields=["store_warehouse", "item_template", "item_code", "final_qty",
+                    "exclude", "override_reason"],
+            limit_page_length=0,
+        )
 
-    if not lines:
+    reviewed = is_reviewed_excel(doc, lines)
+    if reviewed and not show_warnings:
         return
 
     rules_by_store = {
@@ -165,7 +167,7 @@ def validate_proposal_tier_rules(doc):
                     (
                         f"{store} / {template}: Tier {rule.tier} minimum "
                         f"is {minimum} per size, but "
-                        + ", ".join(below[:10])
+                        + ", ".join(below)
                     )
                 )
 
@@ -180,11 +182,16 @@ def validate_proposal_tier_rules(doc):
                     (
                         f"{store} / {template}: Tier {rule.tier} maximum "
                         f"is {maximum} per size, but "
-                        + ", ".join(above[:10])
+                        + ", ".join(above)
                     )
                 )
 
-    if errors:
+    if errors and reviewed:
+        frappe.msgprint(
+            "<br>".join(frappe.utils.escape_html(message) for message in errors),
+            title=_("Reviewed Excel: Tier Min/Max deviations"), indicator="orange",
+        )
+    elif errors:
         frappe.throw(
             _(
                 "Proposal violates Tier Min/Max rules. Recalculate before "
@@ -212,6 +219,8 @@ def start_proposal_calculation(run_name):
     This also repairs older demo runs whose Store Tier was correct but whose
     hidden Store Min/Max values were still 1 / unlimited.
     """
+    from marina_custom_apps.dc_dispatch.services import background_service
+
     run = frappe.get_doc(
         "DC Dispatch Run",
         run_name,
