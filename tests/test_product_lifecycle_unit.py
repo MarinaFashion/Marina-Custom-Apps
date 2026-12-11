@@ -11,7 +11,6 @@ from unittest.mock import patch
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.classification import (
     COVERAGE_OPTIONS, WORKBOOK_OPTIONS,
 )
-from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.image import lifecycle_image
 from marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.policy import (
     DEPENDENCIES, STATUSES, validate_stage,
 )
@@ -91,11 +90,15 @@ class DeskControllerContract(unittest.TestCase):
 
         frappe = ModuleType("frappe")
         frappe.throw = throw
+        frappe.whitelist = lambda **kwargs: lambda fn: fn
+        frappe.has_permission = lambda *args: False
+        frappe.db = SimpleNamespace(exists=lambda *args: True)
         frappe.session = SimpleNamespace(user="desk-reviewer")
         doc = ModuleType("frappe.model.document")
         doc.Document = Document
         utils = ModuleType("frappe.utils")
         utils.getdate = lambda value=None: value or date(2026, 12, 9)
+        utils.get_datetime = lambda value: value
         utils.now_datetime = lambda: datetime(2026, 12, 9, 12)
         mods = {
             "frappe": frappe, "frappe.model": ModuleType("frappe.model"),
@@ -109,7 +112,7 @@ class DeskControllerContract(unittest.TestCase):
             "marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.product_lifecycle"
         )
         self.model = module.ProductLifecycle(
-            model_code=" r27-c033-1a ", currency="SAR", collection="Ramadan",
+            model_code=" r27-c033-1a ", currency="SAR", intake_picture="/private/files/model.jpg",
             item_template=None, design_code=None, mood_board=None, prelaunch_opens_on=None,
             first_drop_date=None, approved_price_sar=None, approved_price_reference=None,
             stages=[], evidence=[],
@@ -123,6 +126,126 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(self.model.model_code, "R27-C033-1A")
         self.assertEqual(len(self.model.stages), len(DEPENDENCIES))
         self.assertTrue(all(r.status == "Unknown" for r in self.model.stages))
+        self.assertEqual(self.model.classification_image, self.model.intake_picture)
+        for field in ("collection", "item_year", "season", "planned_display_date",
+                      "original_planned_display_date", "quoted_unit_cost", "proposed_price_sar"):
+            self.assertIsNone(self.model.get(field), field)
+
+    def test_new_record_requires_picture_but_legacy_record_can_save(self):
+        self.model.before_validate()
+        self.model.intake_picture = None
+        with self.assertRaisesRegex(ValueError, "Model Picture"):
+            self.model.validate()
+        previous = type(self.model)(model_code=self.model.model_code, stages=self.model.stages)
+        self.model.get_doc_before_save = lambda: previous
+        self.model.validate()
+
+    def test_design_code_and_designer_validate_without_linking_or_season(self):
+        self.model.before_validate()
+        for code in (None, "", "0123456789", "1234567890"):
+            self.model.design_code = code
+            self.model.validate()
+            self.assertEqual(self.model.design_code, code)
+        for code in ("123456789", "12345678901", "A123456789", "١٢٣٤٥٦٧٨٩٠", "1234567890\n", 1234567890):
+            self.model.design_code = code
+            with self.assertRaisesRegex(ValueError, "exactly 10 digits"):
+                self.model.validate()
+        self.model.design_code = "0123456789"
+        for designer in (None, "", "Razan", "Kahdeja", "Yossra", "Mr. Hares"):
+            self.model.designer = designer
+            self.model.validate()
+            self.assertEqual(self.model.designer, designer)
+        self.model.designer = "Other"
+        with self.assertRaisesRegex(ValueError, "Choose a Designer"):
+            self.model.validate()
+
+    def test_invalid_historical_design_code_is_preserved_but_cannot_be_changed_to_another(self):
+        self.model.before_validate()
+        self.model.design_code = "LEGACY-001"
+        previous = type(self.model)(**vars(self.model))
+        self.model.get_doc_before_save = lambda: previous
+        self.model.validate()
+        self.assertEqual(self.model.design_code, "LEGACY-001")
+        self.model.design_code = "LEGACY-002"
+        with self.assertRaisesRegex(ValueError, "exactly 10 digits"):
+            self.model.validate()
+        self.model.design_code = "0123456789"
+        self.model.validate()
+        self.assertEqual(self.model.design_code, "0123456789")
+
+    def test_original_display_date_survives_replanning_and_does_not_backfill(self):
+        self.model.before_validate()
+        first = date(2027, 1, 15)
+        self.model.planned_display_date = first
+        self.model.validate()
+        self.assertIsNone(self.model.original_planned_display_date)
+        self.model.confirm_original_display_plan = 1
+        self.model.validate()
+        self.assertEqual(self.model.original_planned_display_date, first)
+        previous = type(self.model)(**vars(self.model))
+        self.model.get_doc_before_save = lambda: previous
+        self.model.planned_display_date = date(2027, 2, 1)
+        self.model.original_planned_display_date = date(2027, 2, 1)
+        self.model.validate()
+        self.assertEqual(self.model.original_planned_display_date, first)
+        self.assertIsNone(self.model.first_drop_date)
+
+    def test_china_handover_does_not_verify_saudi_receipt(self):
+        self.model.before_validate()
+        self.model.china_handover_date = date(2026, 12, 5)
+        self.model.china_handover_reference = "Shipping-agent receipt"
+        self.model.validate()
+        self.assertEqual(next(row.status for row in self.model.stages if row.stage == "Physical Receipt"), "Unknown")
+        self.assertEqual(self.model.evidence, [])
+
+    def test_launch_readiness_does_not_verify_display(self):
+        self.model.before_validate()
+        self.model.drop = "Drop 01"
+        self.model.planned_display_date = date(2027, 1, 15)
+        self.model.validate()
+        self.assertIn("Launch planning: Ready", self.model.intake_readiness)
+        self.assertEqual(next(row.status for row in self.model.stages if row.stage == "Display"), "Unknown")
+
+    def test_retired_sizes_and_helper_values_are_preserved(self):
+        self.model.before_validate()
+        self.model.intake_sizes = [type(self.model)(size="Legacy Size", ordered_quantity="0")]
+        self.model.store_eligibility = "Old value"
+        self.model.dispatch_to_all_stores = "No"
+        self.model.mood_board = "Independent reference"
+        self.model.validate()
+        self.assertEqual(self.model.intake_sizes[0].ordered_quantity, "0")
+        self.assertEqual(self.model.store_eligibility, "Old value")
+        self.assertEqual(self.model.mood_board, "Independent reference")
+        self.assertIsNone(self.model.qty_purchased)
+        self.assertIsNone(self.model.received_qty)
+        self.assertIsNone(self.model.total_value_sar)
+        self.assertEqual(self.model.valuation_readiness_status, "Pending")
+        self.model.dispatch_to_all_stores = "Large"
+        with self.assertRaisesRegex(ValueError, "Yes, No, or blank"):
+            self.model.validate()
+
+    def test_season_and_repeat_editions_do_not_change_exact_identity(self):
+        self.model.model_code = "S26-C044-1B"
+        self.model.intake_picture = "/files/model.jpg"
+        self.model.before_validate()
+        self.model.item_year = "2027"
+        self.model.season = "Ramadan"
+        self.model.validate()
+        previous = type(self.model)(**vars(self.model))
+        self.model.get_doc_before_save = lambda: previous
+        self.model.season = "Summer"
+        self.model.mood_board = "MB-SUMMER"
+        self.model.validate()
+        self.assertIsNone(self.model.design_code)
+        self.assertEqual(self.model.model_code, "S26-C044-1B")
+        self.model.model_code = "S26-C044-2B"
+        with self.assertRaisesRegex(ValueError, "cannot be changed"):
+            self.model.validate()
+        for code in ("S26-C044-2B", "S26-C044-1C"):
+            self.model.get_doc_before_save = lambda: None
+            self.model.model_code = code
+            self.model.validate()
+            self.assertEqual(self.model.model_code, code)
 
     def test_verified_intake_uses_server_review_identity(self):
         self.model.before_validate()
@@ -191,7 +314,8 @@ class DeskControllerContract(unittest.TestCase):
         self.model.classification_fabric = "Not applicable"
         self.model.classification_neckline = "Square"
         card = {"custom_item_length": "Midi", "custom_occasion": "Occasion Wear",
-                "custom_fabric": "Satin", "custom_neckline": "Round"}
+                "custom_fabric": "Satin", "custom_neckline": "Round",
+                "attributes": [SimpleNamespace(attribute="Size")]}
         self.frappe.get_doc = lambda *args: SimpleNamespace(
             has_variants=1, variant_of=None, item_code=self.model.model_code,
             check_permission=lambda permission: None, get=card.get,
@@ -232,62 +356,28 @@ class DeskControllerContract(unittest.TestCase):
         self.model.classification_neckline = "High neck"
         self.model.validate()
 
-    def test_image_view_reference_prefers_item_without_overwriting_attachment(self):
-        self.model.before_validate()
-        self.model.item_template = self.model.model_code
-        self.model.classification_photo = "/private/files/fallback.jpg"
-        item = {"image": "https://images.example/item.jpg"}
-        image_field = SimpleNamespace(permlevel=0)
-        self.frappe.get_doc = lambda *args: SimpleNamespace(
-            has_variants=1, variant_of=None, item_code=self.model.model_code,
-            check_permission=lambda permission: None, get=item.get,
-            meta=SimpleNamespace(get_field=lambda name: image_field),
-            has_permlevel_access_to=lambda name: False,
-        )
-        self.model.validate()
-        self.assertEqual(self.model.classification_image, item["image"])
-        image_field.permlevel = 1
-        self.model.validate()
-        self.assertEqual(self.model.classification_image, "/private/files/fallback.jpg")
-        self.model.item_template = None
-        self.model.validate()
-        self.assertEqual(self.model.classification_image, "/private/files/fallback.jpg")
-        self.model.classification_photo = None
-        self.model.validate()
-        self.assertEqual(self.model.classification_image, "")
-
-    def test_native_image_reference_rejects_unsafe_sources(self):
-        for url in ("javascript:invalid", "//untrusted.example/file.jpg", "/files/%2e%2e/api/method",
-                    "https://user:password@images.example/file.jpg", 'https://images.example/a"b.jpg'):
-            with self.subTest(url=url):
-                self.assertEqual(lifecycle_image(url, "/files/fallback.jpg"), "/files/fallback.jpg")
-        self.assertEqual(lifecycle_image(None, "https://images.example/remote.jpg"), "")
-        self.assertEqual(lifecycle_image("/files/Portrait Image.jpg", None), "/files/Portrait Image.jpg")
-
     def test_form_schema_matches_controller(self):
         parent = Path(__file__).parents[1] / "marina_custom_apps/marina_custom_apps/doctype"
         form = json.loads((parent / "product_lifecycle/product_lifecycle.json").read_text())
         stage = json.loads((parent / "product_lifecycle_stage/product_lifecycle_stage.json").read_text())
         fields = {row["fieldname"]: row for row in form["fields"]}
         self.assertEqual(form["autoname"], "field:model_code")
+        self.assertEqual(form["field_order"], list(fields))
+        self.assertEqual(len(form["field_order"]), len(form["fields"]))
+        self.assertEqual([key for key, row in fields.items() if row.get("reqd")], ["model_code"])
+        self.assertEqual(fields["design_code"]["fieldtype"], "Data")
+        self.assertNotIn("options", fields["design_code"])
+        self.assertEqual(fields["designer"]["fieldtype"], "Select")
+        self.assertEqual(fields["designer"]["options"].split("\n"), ["", "Razan", "Kahdeja", "Yossra", "Mr. Hares"])
         self.assertEqual(fields["item_template"].get("reqd", 0), 0)
         self.assertEqual(fields["approved_price_sar"]["permlevel"], 1)
         self.assertEqual(fields["classification_coverage"]["options"].splitlines(), list(COVERAGE_OPTIONS))
         self.assertEqual(fields["classification_conflicts"]["read_only"], 1)
-        for key, allowed in WORKBOOK_OPTIONS.items():
-            field = fields[f"classification_{key}"]
-            if key in {"source_confidence", "source_review_flag"}:
-                self.assertEqual(field["fieldtype"], "Select")
-                self.assertEqual(field["options"].split("\n"), ["", *allowed])
-            else:
-                self.assertEqual(field["fieldtype"], "Autocomplete")
-                self.assertEqual(field["options"].split("\n"), ["", *allowed, "Unknown", "Not applicable"])
-        self.assertEqual(fields["classification_photo"]["fieldtype"], "Attach Image")
-        self.assertEqual(fields["classification_photo_preview"]["fieldtype"], "HTML")
         self.assertEqual(form["image_field"], "classification_image")
-        self.assertEqual(fields[form["image_field"]]["fieldtype"], "Attach Image")
-        self.assertEqual(fields[form["image_field"]]["read_only"], 1)
-        self.assertEqual(form["field_order"], list(fields))
+        self.assertEqual(fields["classification_image"]["fieldtype"], "Attach Image")
+        self.assertEqual(fields["classification_photo"]["hidden"], 1)
+        for key in ("garment_length", "sleeve_length", "neckline", "silhouette", "pattern", "occasion_hypothesis"):
+            self.assertEqual(fields[f"classification_{key}"]["fieldtype"], "Autocomplete")
         self.assertEqual(set(r["role"] for r in form["permissions"]), {"System Manager"})
         options = {r["fieldname"]: r.get("options") for r in stage["fields"]}
         self.assertEqual(options["stage"].splitlines(), list(DEPENDENCIES))

@@ -16,9 +16,6 @@ from openpyxl.styles import (
 )
 from openpyxl.utils import get_column_letter
 
-from marina_custom_apps.dc_dispatch.services.allocation import (
-    validate_related_sets,
-)
 from marina_custom_apps.dc_dispatch.services.dispatch_matrix_service import (
     build_dispatch_matrix,
 )
@@ -31,6 +28,7 @@ from marina_custom_apps.dc_dispatch.services.size_performance_service import (
 from marina_custom_apps.dc_dispatch.services.run_service import (
     assert_calculation_inputs_unchanged,
     assert_stock_snapshot,
+    check_related_sets,
     validate_current_proposal,
 )
 
@@ -520,9 +518,8 @@ def import_proposal(run):
             "<br>".join(stock_errors[:50])
         )
 
-    # Preserve the Related Set integrity rule. Tier Min/Max are
-    # intentionally NOT validated here because manual review is
-    # allowed to override them.
+    # Check membership before writing. The post-import validator displays
+    # incomplete-store warnings once, after the remaining hard checks.
     expected_members = defaultdict(set)
     for row in run.items:
         if row.related_set:
@@ -530,15 +527,7 @@ def import_proposal(run):
                 row.related_set
             ].add(row.item_template)
 
-    related_errors = validate_related_sets(
-        validation_rows,
-        expected_members,
-    )
-
-    if related_errors:
-        frappe.throw(
-            "<br>".join(related_errors[:50])
-        )
+    check_related_sets(validation_rows, expected_members, warn=False)
 
     # Promote the reviewed style total to the run's current Dispatch Target.
     # This makes Dispatch % an initial planning input while still allowing

@@ -8,6 +8,9 @@ from frappe.utils import getdate, now_datetime
 
 from .classification import COVERAGE_OPTIONS, WORKBOOK_OPTIONS, item_card_conflicts
 from .image import lifecycle_image
+from .intake import validate_intake
+from .tracker import refresh_tracker
+from .valuation import valuation_readiness
 from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, validate_stage
 
 
@@ -36,6 +39,10 @@ class ProductLifecycle(Document):
             item.check_permission("read")
             if not item.has_variants or item.variant_of or item.item_code != self.model_code:
                 frappe.throw("Item Template must be the ERP template for this exact model code.")
+            if not previous or previous.item_template != self.item_template:
+                attributes = [row.attribute for row in item.get("attributes") or []]
+                if attributes != ["Size"]:
+                    frappe.throw("A newly linked Item Template must use Size as its only variant attribute.")
         coverage = self.get("classification_coverage") or "Unknown"
         if coverage not in COVERAGE_OPTIONS:
             frappe.throw("Choose an approved Garment Coverage value.")
@@ -58,12 +65,11 @@ class ProductLifecycle(Document):
             field = item.meta.get_field("image")
             if field and (not field.permlevel or item.has_permlevel_access_to("image")):
                 item_image = item.get("image")
-        self.classification_image = lifecycle_image(item_image, self.get("classification_photo"))
-        if self.design_code and self.mood_board:
-            design = frappe.get_doc("Design Code", self.design_code)
-            design.check_permission("read")
-            if design.mood_board != self.mood_board:
-                frappe.throw("Mood Board must match the linked Design Code.")
+        self.classification_image = (
+            lifecycle_image(item_image, self.get("intake_picture"))
+            or lifecycle_image(None, self.get("classification_photo"))
+        )
+        validate_intake(self, previous)
 
         stage_rows = {row.stage: row for row in self.stages}
         if len(stage_rows) != len(self.stages) or stage_rows.keys() != DEPENDENCIES.keys():
@@ -107,6 +113,11 @@ class ProductLifecycle(Document):
                     row.reviewed_at, row.reviewed_by = now_datetime(), frappe.session.user
             else:
                 row.reviewed_at = row.reviewed_by = None
+        refresh_tracker(self, approval, today)
+        valuation = valuation_readiness(self)
+        self.valuation_readiness_status = valuation["status"]
+        self.valuation_readiness_detail = valuation["detail"]
+        self.valuation_readiness_checked_at = valuation["checked_at"]
 
     def _approval(self):
         ref = (self.approved_price_reference or "").strip()

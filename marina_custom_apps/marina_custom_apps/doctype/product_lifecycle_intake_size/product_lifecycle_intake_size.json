@@ -1,0 +1,32 @@
+{
+  "doctype": "DocType",
+  "name": "Product Lifecycle Intake Size",
+  "module": "Marina Custom Apps",
+  "engine": "InnoDB",
+  "istable": 1,
+  "field_order": [
+    "size",
+    "source_size_label",
+    "ordered_quantity"
+  ],
+  "fields": [
+    {
+      "fieldname": "size",
+      "label": "Size",
+      "fieldtype": "Autocomplete",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "source_size_label",
+      "label": "Unmapped Source Size",
+      "fieldtype": "Data",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "ordered_quantity",
+      "label": "Ordered Quantity",
+      "fieldtype": "Data",
+      "in_list_view": 1
+    }
+  ]
+}

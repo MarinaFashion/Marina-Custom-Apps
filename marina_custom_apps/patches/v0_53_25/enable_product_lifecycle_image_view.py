@@ -16,7 +16,7 @@ def execute():
     while True:
         models = frappe.get_all(
             "Product Lifecycle", filters={"name": (">", after)},
-            fields=["name", "item_template", "classification_photo", "classification_image"],
+            fields=["name", "item_template", "intake_picture", "classification_photo", "classification_image"],
             order_by="name asc", limit_page_length=100,
         )
         if not models:
@@ -32,7 +32,10 @@ def execute():
                 )
             }
         for model in models:
-            image = lifecycle_image(photos.get(model.item_template), model.classification_photo)
+            image = (
+                lifecycle_image(photos.get(model.item_template), getattr(model, "intake_picture", None))
+                or lifecycle_image(None, model.classification_photo)
+            )
             if image != (model.classification_image or ""):
                 frappe.db.set_value(
                     "Product Lifecycle", model.name, "classification_image", image, update_modified=False,
