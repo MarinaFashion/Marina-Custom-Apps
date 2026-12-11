@@ -85,52 +85,53 @@
     "valuation_expected_rates",
     "layout_classification_tab",
     "item_intelligence_section",
+    "layout_construction_heading",
     "classification_product_type",
     "classification_product_subfamily",
     "classification_silhouette",
     "classification_garment_length",
     "classification_hem_slit",
-    "layout_construction_details",
     "classification_sleeve_length",
     "classification_sleeve_shape",
     "classification_neckline",
     "classification_back_shoulder",
     "classification_waistline",
-    "layout_fit_details",
     "classification_fit",
     "classification_fit_adjustability",
     "classification_trouser_rise",
     "classification_trouser_leg",
     "classification_construction",
-    "layout_positioning",
+    "layout_coverage_heading",
+    "classification_coverage",
+    "classification_coverage_evidence",
+    "layout_classification_commercial_column",
+    "layout_positioning_heading",
     "classification_customer_positioning",
     "classification_product_role",
     "classification_design_novelty",
     "classification_set_components",
     "classification_outfit_dependency",
-    "layout_occasions",
     "classification_primary_occasion",
     "classification_secondary_occasion",
     "classification_occasion_hypothesis",
     "classification_formality",
-    "layout_appearance",
+    "layout_appearance_heading",
     "classification_color_family",
     "classification_visual_color",
     "classification_color_category",
     "classification_pattern",
-    "layout_style",
     "classification_aesthetic",
     "classification_aesthetic_boldness",
     "classification_design_details",
-    "layout_materials",
     "classification_fabric",
     "classification_fabric_composition",
     "classification_lining",
     "classification_transparency",
-    "layout_coverage",
-    "classification_coverage",
-    "layout_coverage_evidence",
-    "classification_coverage_evidence",
+    "layout_classification_photo_column",
+    "layout_photo_heading",
+    "classification_photo_preview",
+    "classification_photo",
+    "classification_image",
     "layout_review_tab",
     "layout_review",
     "classification_confidence",
@@ -619,9 +620,14 @@
     },
     {
       "fieldname": "item_intelligence_section",
-      "label": "Garment Construction",
+      "label": "Item Intelligence & Classification",
       "fieldtype": "Section Break",
-      "description": "Use the Classification stage and dated Evidence rows to record review. Values describe this model. Use Unknown or Not applicable where appropriate."
+      "description": "Record the outcome in the Classification stage."
+    },
+    {
+      "fieldname": "layout_construction_heading",
+      "fieldtype": "HTML",
+      "options": "<h6 class=\"mb-3 mt-2\">Garment Construction</h6>"
     },
     {
       "fieldname": "classification_product_type",
@@ -636,14 +642,14 @@
     {
       "fieldname": "classification_silhouette",
       "label": "Silhouette",
-      "fieldtype": "Data",
-      "description": "Workbook dictionary values: A-line, Boxy, Column, Fit and flare, Fitted, Flared, Loose / Relaxed, Mermaid, Peplum, Regular, Shift, Straight, Tailored, Tapered, Wide leg, Wrap, Unknown, Not applicable."
+      "fieldtype": "Autocomplete",
+      "options": "\nA-line\nBoxy\nColumn\nFit and flare\nFitted\nFlared\nLoose / Relaxed\nMermaid\nPeplum\nRegular\nShift\nStraight\nTailored\nTapered\nWide leg\nWrap\nUnknown\nNot applicable"
     },
     {
       "fieldname": "classification_garment_length",
       "label": "Garment Length",
-      "fieldtype": "Data",
-      "description": "Workbook dictionary values: Above knee, Ankle, Asymmetric, Crop, Full length, Hip, Knee, Maxi, Midi, Mixed / uncertain, Mixed length, Waist, Unknown, Not applicable."
+      "fieldtype": "Autocomplete",
+      "options": "\nAbove knee\nAnkle\nAsymmetric\nCrop\nFull length\nHip\nKnee\nMaxi\nMidi\nMixed / uncertain\nMixed length\nWaist\nUnknown\nNot applicable"
     },
     {
       "fieldname": "classification_hem_slit",
@@ -651,14 +657,10 @@
       "fieldtype": "Data"
     },
     {
-      "fieldname": "layout_construction_details",
-      "fieldtype": "Column Break"
-    },
-    {
       "fieldname": "classification_sleeve_length",
       "label": "Sleeve Length",
-      "fieldtype": "Data",
-      "description": "Workbook dictionary values: Asymmetric, Cape, Elbow / 3/4, Halter, Long, Off shoulder, Short, Sleeveless, Strapless, Straps, Unknown, Not applicable."
+      "fieldtype": "Autocomplete",
+      "options": "\nAsymmetric\nCape\nElbow / 3/4\nHalter\nLong\nOff shoulder\nShort\nSleeveless\nStrapless\nStraps\nUnknown\nNot applicable"
     },
     {
       "fieldname": "classification_sleeve_shape",
@@ -668,8 +670,8 @@
     {
       "fieldname": "classification_neckline",
       "label": "Neckline",
-      "fieldtype": "Data",
-      "description": "Workbook dictionary values: Asymmetric, Boat, Collared, Cowl, Halter, High neck, Lapel, Off shoulder, Open front, Round, Scoop, Square, Straight, Strapless, Sweetheart, V-neck, Unknown, Not applicable."
+      "fieldtype": "Autocomplete",
+      "options": "\nAsymmetric\nBoat\nCollared\nCowl\nHalter\nHigh neck\nLapel\nOff shoulder\nOpen front\nRound\nScoop\nSquare\nStraight\nStrapless\nSweetheart\nV-neck\nUnknown\nNot applicable"
     },
     {
       "fieldname": "classification_back_shoulder",
@@ -680,10 +682,6 @@
       "fieldname": "classification_waistline",
       "label": "Waistline",
       "fieldtype": "Data"
-    },
-    {
-      "fieldname": "layout_fit_details",
-      "fieldtype": "Column Break"
     },
     {
       "fieldname": "classification_fit",
@@ -711,9 +709,31 @@
       "fieldtype": "Data"
     },
     {
-      "fieldname": "layout_positioning",
-      "fieldtype": "Section Break",
-      "label": "Commercial Positioning"
+      "fieldname": "layout_coverage_heading",
+      "fieldtype": "HTML",
+      "options": "<h6 class=\"mb-3 mt-2\">Coverage</h6>"
+    },
+    {
+      "fieldname": "classification_coverage",
+      "label": "Garment Coverage",
+      "fieldtype": "Select",
+      "options": "Unknown\nNot applicable\nFull Coverage\nHigh Coverage\nModerate Coverage\nLow Coverage\nMinimal Coverage",
+      "default": "Unknown",
+      "description": "Assess coverage separately from style."
+    },
+    {
+      "fieldname": "classification_coverage_evidence",
+      "label": "Coverage Evidence",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "layout_classification_commercial_column",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "layout_positioning_heading",
+      "fieldtype": "HTML",
+      "options": "<h6 class=\"mb-3 mt-2\">Commercial Positioning</h6>"
     },
     {
       "fieldname": "classification_customer_positioning",
@@ -741,14 +761,9 @@
       "fieldtype": "Data"
     },
     {
-      "fieldname": "layout_occasions",
-      "fieldtype": "Column Break"
-    },
-    {
       "fieldname": "classification_primary_occasion",
       "label": "Primary Occasion",
-      "fieldtype": "Data",
-      "description": "Merchandising or Item Card occasion. The workbook's visual hypothesis has its own field."
+      "fieldtype": "Data"
     },
     {
       "fieldname": "classification_secondary_occasion",
@@ -758,8 +773,8 @@
     {
       "fieldname": "classification_occasion_hypothesis",
       "label": "Occasion Hypothesis",
-      "fieldtype": "Data",
-      "description": "Workbook dictionary values: Casual / Workwear, Day Occasion, Day Occasion / Event, Day Occasion / Workwear, Evening / Event, Unknown, Not applicable."
+      "fieldtype": "Autocomplete",
+      "options": "\nCasual / Workwear\nDay Occasion\nDay Occasion / Event\nDay Occasion / Workwear\nEvening / Event\nUnknown\nNot applicable"
     },
     {
       "fieldname": "classification_formality",
@@ -767,9 +782,9 @@
       "fieldtype": "Data"
     },
     {
-      "fieldname": "layout_appearance",
-      "fieldtype": "Section Break",
-      "label": "Appearance and Materials"
+      "fieldname": "layout_appearance_heading",
+      "fieldtype": "HTML",
+      "options": "<h6 class=\"mb-3 mt-2\">Appearance and Materials</h6>"
     },
     {
       "fieldname": "classification_color_family",
@@ -779,8 +794,7 @@
     {
       "fieldname": "classification_visual_color",
       "label": "Visual Color",
-      "fieldtype": "Data",
-      "description": "Approximate hue observed in the source image."
+      "fieldtype": "Data"
     },
     {
       "fieldname": "classification_color_category",
@@ -790,33 +804,23 @@
     {
       "fieldname": "classification_pattern",
       "label": "Pattern Family",
-      "fieldtype": "Data",
-      "description": "Workbook dictionary values: Abstract, Check, Color block, Floral, Ornamental, Polka dot, Small motif, Solid, Stripe, Subtle texture, Unknown, Not applicable."
-    },
-    {
-      "fieldname": "layout_style",
-      "fieldtype": "Column Break"
+      "fieldtype": "Autocomplete",
+      "options": "\nAbstract\nCheck\nColor block\nFloral\nOrnamental\nPolka dot\nSmall motif\nSolid\nStripe\nSubtle texture\nUnknown\nNot applicable"
     },
     {
       "fieldname": "classification_aesthetic",
       "label": "Style / Aesthetic",
-      "fieldtype": "Data",
-      "description": "Provisional visual judgment. The workbook's observed labels are examples for review."
+      "fieldtype": "Data"
     },
     {
       "fieldname": "classification_aesthetic_boldness",
       "label": "Item Card Style / Boldness",
-      "fieldtype": "Data",
-      "description": "Text observation for reconciliation with ERP dress_type. Keep separate from Garment Coverage."
+      "fieldtype": "Data"
     },
     {
       "fieldname": "classification_design_details",
       "label": "Design Details",
       "fieldtype": "Small Text"
-    },
-    {
-      "fieldname": "layout_materials",
-      "fieldtype": "Column Break"
     },
     {
       "fieldname": "classification_fabric",
@@ -827,7 +831,7 @@
       "fieldname": "classification_fabric_composition",
       "label": "Fabric Composition",
       "fieldtype": "Small Text",
-      "description": "Use supplier-verified composition. Record Unknown when evidence is unavailable."
+      "description": "Use supplier-verified composition."
     },
     {
       "fieldname": "classification_lining",
@@ -840,26 +844,33 @@
       "fieldtype": "Data"
     },
     {
-      "fieldname": "layout_coverage",
-      "fieldtype": "Section Break",
-      "label": "Coverage"
-    },
-    {
-      "fieldname": "classification_coverage",
-      "label": "Garment Coverage",
-      "fieldtype": "Select",
-      "options": "Unknown\nNot applicable\nFull Coverage\nHigh Coverage\nModerate Coverage\nLow Coverage\nMinimal Coverage",
-      "default": "Unknown",
-      "description": "Assess garment coverage independently of its aesthetic."
-    },
-    {
-      "fieldname": "layout_coverage_evidence",
+      "fieldname": "layout_classification_photo_column",
       "fieldtype": "Column Break"
     },
     {
-      "fieldname": "classification_coverage_evidence",
-      "label": "Coverage Evidence",
-      "fieldtype": "Small Text"
+      "fieldname": "layout_photo_heading",
+      "fieldtype": "HTML",
+      "options": "<style>\n[data-fieldname=\"item_intelligence_section\"] > .section-body {\n    display: grid;\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n    align-items: start;\n}\n[data-fieldname=\"item_intelligence_section\"] > .section-body > .form-column {\n    width: auto;\n    max-width: none;\n    min-width: 0;\n}\n@media (min-width: 992px) {\n    [data-fieldname=\"item_intelligence_section\"] > .section-body > [data-fieldname=\"layout_classification_photo_column\"] {\n        position: sticky;\n        top: 64px;\n    }\n}\n@media (max-width: 991px) {\n    [data-fieldname=\"item_intelligence_section\"] > .section-body {\n        grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    [data-fieldname=\"item_intelligence_section\"] > .section-body > [data-fieldname=\"layout_classification_photo_column\"] {\n        grid-column: 1 / -1;\n        grid-row: 1;\n    }\n}\n@media (max-width: 575px) {\n    [data-fieldname=\"item_intelligence_section\"] > .section-body {\n        grid-template-columns: minmax(0, 1fr);\n    }\n}\n</style><h6 class=\"mb-3 mt-2\">Model Photograph</h6>"
+    },
+    {
+      "fieldname": "classification_photo_preview",
+      "fieldtype": "HTML",
+      "label": "Model Photograph Preview"
+    },
+    {
+      "fieldname": "classification_photo",
+      "fieldtype": "Attach Image",
+      "label": "Legacy Classification Photograph",
+      "description": "Attach a photo for a model without an Item image.",
+      "hidden": 1
+    },
+    {
+      "fieldname": "classification_image",
+      "label": "Image View Photograph",
+      "fieldtype": "Attach Image",
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
     },
     {
       "fieldname": "layout_review_tab",
@@ -875,21 +886,20 @@
       "fieldname": "classification_confidence",
       "label": "Classification Confidence (%)",
       "fieldtype": "Int",
-      "description": "Use 1 to 100 for assessed confidence. Leave blank or use 0 if unassessed."
+      "description": "Use 1–100. Leave blank if unassessed."
     },
     {
       "fieldname": "classification_source_confidence",
       "label": "Source Confidence",
       "fieldtype": "Select",
-      "options": "\nHigh\nMedium\nLow",
-      "description": "Original qualitative rating from the source. Lifecycle confidence can record a later assessment."
+      "options": "\nHigh\nMedium\nLow"
     },
     {
       "fieldname": "classification_source_review_flag",
       "label": "Source Review Flag",
       "fieldtype": "Select",
       "options": "\nReview\nReady for review",
-      "description": "Original source flag. Both values require merchandising review. Use the Classification stage for the review outcome."
+      "description": "Original workbook flag."
     },
     {
       "fieldname": "layout_review_notes",
@@ -898,15 +908,14 @@
     {
       "fieldname": "classification_source_review_note",
       "label": "Source Review Note",
-      "fieldtype": "Small Text",
-      "description": "Original source review note."
+      "fieldtype": "Small Text"
     },
     {
       "fieldname": "classification_conflicts",
       "label": "Item Card Conflicts",
       "fieldtype": "Small Text",
       "read_only": 1,
-      "description": "Differing populated values at the last save. Review these against the linked Item Card."
+      "description": "Compared with the linked Item Card on save."
     },
     {
       "fieldname": "layout_evidence_grid",
@@ -949,5 +958,6 @@
       "read": 1,
       "write": 1
     }
-  ]
+  ],
+  "image_field": "classification_image"
 }

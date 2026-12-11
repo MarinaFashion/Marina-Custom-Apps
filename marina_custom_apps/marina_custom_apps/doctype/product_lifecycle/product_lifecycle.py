@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate, now_datetime
 
 from .classification import COVERAGE_OPTIONS, WORKBOOK_OPTIONS, item_card_conflicts
+from .image import lifecycle_image
 from .intake import validate_intake
 from .tracker import refresh_tracker
 from .valuation import valuation_readiness
@@ -59,6 +60,15 @@ class ProductLifecycle(Document):
             if value not in options:
                 frappe.throw(f"Choose a workbook dictionary value for {key.replace('_', ' ')}.")
         self.classification_conflicts = item_card_conflicts(self, item)
+        item_image = None
+        if item:
+            field = item.meta.get_field("image")
+            if field and (not field.permlevel or item.has_permlevel_access_to("image")):
+                item_image = item.get("image")
+        self.classification_image = (
+            lifecycle_image(item_image, self.get("intake_picture"))
+            or lifecycle_image(None, self.get("classification_photo"))
+        )
         validate_intake(self, previous)
 
         stage_rows = {row.stage: row for row in self.stages}

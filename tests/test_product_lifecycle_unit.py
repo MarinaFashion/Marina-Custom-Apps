@@ -126,6 +126,7 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(self.model.model_code, "R27-C033-1A")
         self.assertEqual(len(self.model.stages), len(DEPENDENCIES))
         self.assertTrue(all(r.status == "Unknown" for r in self.model.stages))
+        self.assertEqual(self.model.classification_image, self.model.intake_picture)
         for field in ("collection", "item_year", "season", "planned_display_date",
                       "original_planned_display_date", "quoted_unit_cost", "proposed_price_sar"):
             self.assertIsNone(self.model.get(field), field)
@@ -372,6 +373,11 @@ class DeskControllerContract(unittest.TestCase):
         self.assertEqual(fields["approved_price_sar"]["permlevel"], 1)
         self.assertEqual(fields["classification_coverage"]["options"].splitlines(), list(COVERAGE_OPTIONS))
         self.assertEqual(fields["classification_conflicts"]["read_only"], 1)
+        self.assertEqual(form["image_field"], "classification_image")
+        self.assertEqual(fields["classification_image"]["fieldtype"], "Attach Image")
+        self.assertEqual(fields["classification_photo"]["hidden"], 1)
+        for key in ("garment_length", "sleeve_length", "neckline", "silhouette", "pattern", "occasion_hypothesis"):
+            self.assertEqual(fields[f"classification_{key}"]["fieldtype"], "Autocomplete")
         self.assertEqual(set(r["role"] for r in form["permissions"]), {"System Manager"})
         options = {r["fieldname"]: r.get("options") for r in stage["fields"]}
         self.assertEqual(options["stage"].splitlines(), list(DEPENDENCIES))
