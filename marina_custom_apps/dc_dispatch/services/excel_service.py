@@ -17,8 +17,9 @@ from openpyxl.styles import (
 from openpyxl.utils import get_column_letter
 
 from marina_custom_apps.dc_dispatch.services.allocation import (
-    validate_related_sets,
+    related_set_violations,
 )
+from marina_custom_apps.dc_dispatch.services.related_set_exception_service import check_related_sets, scope
 from marina_custom_apps.dc_dispatch.services.dispatch_matrix_service import (
     build_dispatch_matrix,
 )
@@ -138,7 +139,7 @@ def export_proposal(run):
     frappe.local.response.type = "binary"
 
 
-def import_proposal(run):
+def import_proposal(run, *, preview_exceptions=False):
     """Import the editable Simple Allocation matrix as Final Qty.
 
     User-facing rules:
@@ -444,6 +445,8 @@ def import_proposal(run):
 
             validation_rows.append(
                 {
+                    "name": original.name,
+                    "item_code": original.item_code,
                     "store_warehouse": (
                         original.store_warehouse
                     ),
@@ -530,15 +533,9 @@ def import_proposal(run):
                 row.related_set
             ].add(row.item_template)
 
-    related_errors = validate_related_sets(
-        validation_rows,
-        expected_members,
-    )
-
-    if related_errors:
-        frappe.throw(
-            "<br>".join(related_errors[:50])
-        )
+    if preview_exceptions:
+        return scope(run, validation_rows, related_set_violations(validation_rows, expected_members), content)
+    check_related_sets(run, validation_rows, expected_members, content)
 
     # Promote the reviewed style total to the run's current Dispatch Target.
     # This makes Dispatch % an initial planning input while still allowing

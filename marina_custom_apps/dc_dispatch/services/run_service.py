@@ -13,8 +13,8 @@ from marina_custom_apps.dc_dispatch.services.allocation import (
     StoreInput,
     allocate_style,
     choose_related_set_stores,
-    validate_related_sets,
 )
+from marina_custom_apps.dc_dispatch.services.related_set_exception_service import check_related_sets
 from marina_custom_apps.dc_dispatch.services.metadata import (
     ALLOWED_FIELDTYPES,
     item_field_map,
@@ -390,6 +390,7 @@ def validate_current_proposal(run):
         "DC Dispatch Proposal Line",
         filters={"run": run.name, "revision": run.revision},
         fields=[
+            "name",
             "store_warehouse",
             "item_template",
             "item_code",
@@ -403,9 +404,7 @@ def validate_current_proposal(run):
     for row in run.items:
         if row.related_set:
             expected_members[row.related_set].add(row.item_template)
-    errors = validate_related_sets(lines, expected_members)
-    if errors:
-        frappe.throw("<br>".join(errors[:20]))
+    check_related_sets(run, lines, expected_members)
 
     final_by_variant = defaultdict(int)
     for line in lines:

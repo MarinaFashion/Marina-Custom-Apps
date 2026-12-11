@@ -391,6 +391,13 @@ def validate_related_sets(
     expected_members: dict[str, set[str]],
 ) -> list[str]:
     """Return all all-or-none violations by related set and store."""
+    return [
+        f"Related Set {row['related_set']} is incomplete for {row['store']}; missing {', '.join(row['missing'])}."
+        for row in related_set_violations(rows, expected_members)
+    ]
+
+
+def related_set_violations(rows, expected_members):
     presence: dict[tuple[str, str], set[str]] = {}
 
     for row in rows:
@@ -412,13 +419,14 @@ def validate_related_sets(
             for set_name, store in presence
             if set_name == related_set
         }
-        for store in stores:
+        for store in sorted(stores):
             present = presence.get((related_set, store), set())
             if present != members:
-                missing = ", ".join(sorted(members - present))
-                errors.append(
-                    f"Related Set {related_set} is incomplete for "
-                    f"{store}; missing {missing}."
-                )
+                errors.append({
+                    "related_set": related_set,
+                    "store": store,
+                    "missing": sorted(members - present),
+                    "unexpected": sorted(present - members),
+                })
 
     return errors

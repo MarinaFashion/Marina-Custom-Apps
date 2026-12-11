@@ -107,6 +107,10 @@ frappe.ui.form.on("DC Dispatch Run", {
         }
 
         if (["Calculated", "Proposal Imported"].includes(frm.doc.status)) {
+            if (frappe.user.has_role("System Manager")) {
+                frm.add_custom_button(__("Review Related Set Exceptions"), () =>
+                    review_related_set_exceptions(frm), __("Proposal"));
+            }
             frm.add_custom_button(__("Export Excel"), () => {
                 open_url_post(
                     "/api/method/marina_custom_apps.dc_dispatch.services.excel_service.download_proposal",
@@ -152,6 +156,34 @@ frappe.ui.form.on("DC Dispatch Run", {
     subgroup(frm) { reload_target_filters(frm); },
     mood_board(frm) { reload_target_filters(frm); },
 });
+
+async function review_related_set_exceptions(frm) {
+    if (frm.is_dirty()) {
+        frappe.msgprint(__("Save the attached reviewed workbook before checking exceptions."));
+        return;
+    }
+    const method = "marina_custom_apps.dc_dispatch.services.related_set_exception_service.review_related_set_exceptions";
+    const args = {run_name: frm.doc.name};
+    const {message} = await frappe.call({method, args});
+    const dialog = new frappe.ui.Dialog({
+        title: __("Confirm Related Set Exceptions"),
+        fields: [
+            {fieldname: "exceptions", label: __("Workbook revision {0}", [message.revision]),
+                fieldtype: "Long Text", read_only: 1,
+                default: message.exceptions.map(row =>
+                    row.related_set + " · " + row.store + " · " + row.missing.join(", ")
+                ).join("\n")},
+            {fieldname: "rationale", label: __("Approval Rationale"), fieldtype: "Small Text", reqd: 1},
+        ],
+        primary_action_label: __("Approve Exceptions"),
+        async primary_action(values) {
+            await frappe.call({method, args: {...args, confirmation: message.token, rationale: values.rationale}});
+            dialog.hide();
+            await frm.reload_doc();
+        },
+    });
+    dialog.show();
+}
 
 frappe.ui.form.on("DC Dispatch Reference Field", {
     fieldname(frm, cdt, cdn) {
