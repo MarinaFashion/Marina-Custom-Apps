@@ -65,6 +65,30 @@ Project `name`, `model_code`, `item_year`, `season`, `collection`, `drop`, `plan
 
 ## Migration and Demo
 
+### Item Card valuation readiness
+
+Keep the saved `valuation_readiness_status`, `valuation_readiness_detail`, and
+`valuation_readiness_checked_at` together on dashboard lists. Blank status on an
+older record means unchecked. A match in these saved fields describes the last
+Lifecycle save. For a current selected-model check, use a server-only GET to
+`/api/method/marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.valuation.get_valuation_readiness`
+with `model_code`. The response message contains `status`, `detail`, and
+`checked_at`. Do not make one live verification call per dashboard row.
+
+In Desk, open Intake, then Item Card Valuation Rate. Use one reference to the
+archived, verified import or audit, its actual cutoff timestamp in site time,
+and a JSON object of exact enabled variant codes and expected rates. For
+example, `{"MODEL-S":"19.50","MODEL-M":"20.00"}` is a two-variant fixture.
+Use one slice per model for bulk audits. The three audit inputs are permission
+level 1. A positive Item Card value alone does not prove a match. A missing,
+zero, or masked rate leaves the check Pending. The current check requires
+read access to the audit fields, Item, Purchase Receipt, Stock Ledger Entry,
+Landed Cost Voucher, and Repost Item Valuation. Desk recomputes on open and
+the controller records a new snapshot on save. A later relevant purchasing
+ledger update, receipt change, landed-cost modification, or unsettled or
+changed repost requires a new verified audit. This check has no ledger or
+Item Card write path.
+
 Sync additive fields and reuse existing fieldnames for renamed fields. Mood Board changes from Link to Data and preserves its stored string. Keep retired fields and the historic size DocType hidden or out of the workflow. Do not delete columns or child rows. No backfill or cross-DocType write runs. Reconcile the tracker by exact Item Code before any approved import. Review multiple-PO scopes, amendments, mixed stock units, and receipt-only totals. Preserve tracked approvals, timestamps and evidence.
 
 In Demo, save code and Image alone, then replace the active Image. Verify exact related set, display date, and blank/Yes/No dispatch eligibility. Compare a draft PO, a submitted PO with known zero received, two matched submitted POs, and a receipt with an unrelated PO line. Verify matched, differing, missing and overlapping Standard Selling SAR rates. Check that the hidden legacy size rows survive an unrelated edit. Confirm the current Margin formula and input basis before automating it. The tracker stays in use.

@@ -9,6 +9,7 @@ from frappe.utils import getdate, now_datetime
 from .classification import COVERAGE_OPTIONS, WORKBOOK_OPTIONS, item_card_conflicts
 from .intake import validate_intake
 from .tracker import refresh_tracker
+from .valuation import valuation_readiness
 from .policy import DEPENDENCIES, DESIGN_EVIDENCE, NATIVE_EVIDENCE, validate_stage
 
 
@@ -103,6 +104,10 @@ class ProductLifecycle(Document):
             else:
                 row.reviewed_at = row.reviewed_by = None
         refresh_tracker(self, approval, today)
+        valuation = valuation_readiness(self)
+        self.valuation_readiness_status = valuation["status"]
+        self.valuation_readiness_detail = valuation["detail"]
+        self.valuation_readiness_checked_at = valuation["checked_at"]
 
     def _approval(self):
         ref = (self.approved_price_reference or "").strip()

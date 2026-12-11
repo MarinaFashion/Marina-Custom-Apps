@@ -73,6 +73,15 @@
     "margin_source_reference",
     "layout_readiness",
     "intake_readiness",
+    "layout_valuation",
+    "valuation_readiness_preview",
+    "valuation_readiness_status",
+    "valuation_readiness_detail",
+    "valuation_readiness_checked_at",
+    "layout_valuation_evidence",
+    "valuation_audit_reference",
+    "valuation_audit_at",
+    "valuation_expected_rates",
     "layout_classification_tab",
     "item_intelligence_section",
     "classification_product_type",
@@ -538,6 +547,60 @@
       "fieldtype": "Small Text",
       "read_only": 1,
       "no_copy": 1
+    },
+    {
+      "fieldname": "layout_valuation",
+      "label": "Item Card Valuation Rate",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "valuation_readiness_preview",
+      "label": "Current Valuation Readiness",
+      "fieldtype": "HTML"
+    },
+    {
+      "fieldname": "valuation_readiness_status",
+      "label": "Valuation Readiness",
+      "fieldtype": "Select",
+      "options": "\nPending\nMatched\nNot Matched",
+      "read_only": 1
+    },
+    {
+      "fieldname": "valuation_readiness_detail",
+      "label": "Valuation Readiness Detail",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "valuation_readiness_checked_at",
+      "label": "Valuation Last Checked",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "layout_valuation_evidence",
+      "label": "Post-Landed-Cost Audit",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "valuation_audit_reference",
+      "label": "Valuation Audit Reference",
+      "fieldtype": "Data",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "valuation_audit_at",
+      "label": "Valuation Audit Time",
+      "fieldtype": "Datetime",
+      "permlevel": 1
+    },
+    {
+      "fieldname": "valuation_expected_rates",
+      "label": "Expected Variant Rates (JSON)",
+      "fieldtype": "Code",
+      "permlevel": 1,
+      "options": "JSON",
+      "description": "One exact variant code and verified rate per entry."
     },
     {
       "fieldname": "layout_classification_tab",
