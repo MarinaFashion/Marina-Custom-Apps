@@ -1,0 +1,17 @@
+# DC Dispatch reviewed Excel rules
+
+Import Reviewed Excel accepts edits within the current proposal's variant and destination matrix. It records the source in the existing proposal-line Override Reason field. The marker is applied by the server to every row of the imported revision. A partial marker or a Calculated status retains strict validation. The normal approval and Material Request actions remain separate.
+
+| Rule | Automatic proposal | Reviewed Excel, approval and Material Requests |
+| --- | --- | --- |
+| Tier priorities, ranges, store tier assignment and valid Min/Max configuration | Required planning configuration | The saved configuration and its snapshot remain required. Final per-size Min/Max deviations display the store, model, tier, limit and actual variant quantities. |
+| Related Set completeness and bundle coverage | The allocator selects stores and enforces completeness | An incomplete set at a destination displays the set, store and missing model codes. Unexpected set membership remains a hard error. |
+| Dispatch percentage and model target | Drives the generated proposal | Report the original target and reviewed total. Preserve the reviewed target through approval and Material Request creation. |
+| Coverage, priority, forecast growth, reference demand, historical sales, size weights and shares | Determine the generated reference, style, variant and store allocations | The accepted quantities come from the reviewed workbook. A target or store coverage change is reported against the generated proposal. The system retains the original suggested quantities for comparing the full matrix. Configuration changes and stale signatures still require recalculation. |
+| Eligible destinations and fulfilment routes | Generate from the run's store list and transit mapping | Require the same destination columns, eligible run stores, source and transit mapping. Material Request creation also confirms current enabled warehouse records, company and store-to-transit routes. |
+| Exact model/variant/store, run and revision | Generate and read the current revision only | Hard checks include the exact editable variant/store matrix, expected template/size and revision, duplicate variants and proposal cells, and nonnegative whole quantities. |
+| DC stock | Capture and enforce the variant stock snapshot | Keep the variant ceiling and the pre-approval/first-creation stock drift checks. Existing missing-only MR recovery keeps the original approved snapshot and skips drift checks to accommodate earlier transfers. |
+| Sample reserve | No native reserve quantity/source in the Dispatch configuration | The approved Ramadan Drop 01 plans were checked against the captured stock and each leaves at least one unit in the smallest available size for all 55 styles. Continue the reserve preflight for reviewed plans. The app cannot infer reserve amounts from total physical Bin stock. |
+| Permissions, approval and duplicate documents | Normal document and Stock Manager checks | Import uses run write permission. Approval and MR creation require Stock Manager and run write permission. MR creation checks the dispatch group and existing requests by run/store, including retry. |
+
+The offline verification used the approved Wave R5, Rose Folk R3 and Broderie R4 workbooks, captured ERP run settings, proposal rows and stock. It exercised the native document methods and simulated the database and MR save operations. The fixture did not exercise ERPNext permission internals, actual stock transactions or the picking-list renderer.

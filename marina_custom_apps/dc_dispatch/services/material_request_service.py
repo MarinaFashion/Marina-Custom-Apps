@@ -16,6 +16,7 @@ from marina_custom_apps.dc_dispatch.services.size_performance_service import (
 from marina_custom_apps.dc_dispatch.services.run_service import (
     _require_stock_manager,
     assert_calculation_inputs_unchanged,
+    assert_current_warehouse_routes,
     assert_stock_snapshot,
     validate_current_proposal,
 )
@@ -258,6 +259,7 @@ def create_material_requests(
     material_request_title=None,
 ):
     _require_stock_manager()
+    run.check_permission("write")
     frappe.db.get_value(
         "DC Dispatch Run",
         run.name,
@@ -374,6 +376,8 @@ def create_material_requests(
         frappe.throw(
             _("The approved proposal has no quantities to request.")
         )
+
+    assert_current_warehouse_routes(run, lines, settings)
 
     # Do not lock the group/title yet. It becomes permanent only after at
     # least one active Material Request already exists or one new Material
