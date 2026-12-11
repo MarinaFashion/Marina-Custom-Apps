@@ -8,7 +8,14 @@
     "status",
     "exception_reason",
     "reviewed_by",
-    "reviewed_at"
+    "reviewed_at",
+    "historical_disposition",
+    "historical_closed_by",
+    "historical_closed_at",
+    "historical_closure_reason",
+    "historical_reopened_by",
+    "historical_reopened_at",
+    "historical_reopen_reason"
   ],
   "fields": [
     {
@@ -18,7 +25,8 @@
       "options": "PO Intake\nInitial ME-QR\nQR Handoff\nClassification\nERP Item\nERP PO\nProduction\nSamples\nPhotography\nShipping Documents\nPhysical Receipt\nPurchase Invoice\nLanded Cost\nApproved Price\nMagento Data\nERP Price Upload\nMagento Catalog\nMagento Price Upload\nFinal QR Redirect\nDistribution\nDisplay",
       "reqd": 1,
       "read_only": 1,
-      "in_list_view": 1
+      "in_list_view": 1,
+      "columns": 4
     },
     {
       "fieldname": "status",
@@ -27,7 +35,8 @@
       "options": "Unknown\nRecorded\nVerified\nBlocked\nNot applicable",
       "default": "Unknown",
       "reqd": 1,
-      "in_list_view": 1
+      "in_list_view": 1,
+      "columns": 2
     },
     {
       "fieldname": "exception_reason",
@@ -45,6 +54,53 @@
       "fieldname": "reviewed_at",
       "label": "Reviewed At",
       "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "historical_disposition",
+      "label": "Tracking Disposition",
+      "fieldtype": "Select",
+      "options": "\nHistorical Closed / Not Tracked\nManagement Confirmed\nPlan Ready Only\nReopened",
+      "read_only": 1,
+      "in_list_view": 1,
+      "columns": 4
+    },
+    {
+      "fieldname": "historical_closed_by",
+      "label": "Disposition Recorded By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "historical_closed_at",
+      "label": "Disposition Recorded On",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "historical_closure_reason",
+      "label": "Disposition Reason",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "historical_reopened_by",
+      "label": "Reopened By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "historical_reopened_at",
+      "label": "Reopened On",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "historical_reopen_reason",
+      "label": "Reopen Reason",
+      "fieldtype": "Small Text",
       "read_only": 1
     }
   ],
