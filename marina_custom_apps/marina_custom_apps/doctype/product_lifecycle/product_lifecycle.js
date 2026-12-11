@@ -30,7 +30,7 @@ async function show_valuation_readiness(frm) {
     if (!target) return;
     const current = frm.doc;
     target.textContent = "";
-    if (frm.is_new() || !current.valuation_audit_reference) return;
+    if (frm.is_new() || !(current.item_template || current.valuation_import_confirmed)) return;
     target.textContent = __("Checking current ERP valuation readiness…");
     try {
         const {message} = await frappe.call({

@@ -79,6 +79,7 @@
     "valuation_readiness_detail",
     "valuation_readiness_checked_at",
     "layout_valuation_evidence",
+    "valuation_import_confirmed",
     "valuation_audit_reference",
     "valuation_audit_at",
     "valuation_expected_rates",
@@ -579,23 +580,32 @@
     },
     {
       "fieldname": "layout_valuation_evidence",
-      "label": "Post-Landed-Cost Audit",
+      "label": "Import Confirmation",
       "fieldtype": "Column Break"
     },
     {
+      "fieldname": "valuation_import_confirmed",
+      "label": "Valuation Import Confirmed for All Enabled Variants",
+      "fieldtype": "Check",
+      "permlevel": 1,
+      "no_copy": 1
+    },
+    {
       "fieldname": "valuation_audit_reference",
-      "label": "Valuation Audit Reference",
+      "label": "Import Log Reference (Optional)",
       "fieldtype": "Data",
       "permlevel": 1
     },
     {
       "fieldname": "valuation_audit_at",
+      "hidden": 1,
       "label": "Valuation Audit Time",
       "fieldtype": "Datetime",
       "permlevel": 1
     },
     {
       "fieldname": "valuation_expected_rates",
+      "hidden": 1,
       "label": "Expected Variant Rates (JSON)",
       "fieldtype": "Code",
       "permlevel": 1,

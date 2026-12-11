@@ -91,6 +91,7 @@ class DeskControllerContract(unittest.TestCase):
         frappe = ModuleType("frappe")
         frappe.throw = throw
         frappe.whitelist = lambda **kwargs: lambda fn: fn
+        frappe.has_permission = lambda *args: False
         frappe.db = SimpleNamespace(exists=lambda *args: True)
         frappe.session = SimpleNamespace(user="desk-reviewer")
         doc = ModuleType("frappe.model.document")
