@@ -213,8 +213,42 @@ def _complete_rows(doctype, filters, fields):
     return rows
 
 
+def _recorded_price_result(variants, prices, approved, today, expected_start):
+    """Select one recorded price schedule without treating it as active today."""
+    today = getdate(today)
+    rows = [row for row in prices if row.item_code in variants and row.uom == variants[row.item_code]]
+    def valid_on(row, date):
+        return ((not row.valid_from or getdate(row.valid_from) <= date)
+                and (not row.valid_upto or getdate(row.valid_upto) >= date))
+
+    active = _price_result(variants, [row for row in rows if valid_on(row, today)], approved)
+    if expected_start:
+        start = getdate(expected_start)
+        selected = [row for row in rows
+                    if row.valid_from and getdate(row.valid_from) == start and valid_on(row, start)]
+    elif active["status"] == "Matched":
+        return {**active, "active_status": active["status"], "match_basis": "Active"}
+    else:
+        future = {getdate(row.valid_from) for row in rows
+                  if row.valid_from and getdate(row.valid_from) > today
+                  and valid_on(row, getdate(row.valid_from))}
+        if not future:
+            return {**active, "active_status": active["status"], "match_basis": "Active"}
+        if len(future) != 1:
+            return {**_pending("More than one future price schedule exists. Confirm the intended start date."),
+                    "active_status": active["status"], "match_basis": "Unresolved"}
+        start = next(iter(future))
+        selected = [row for row in rows
+                    if row.valid_from and getdate(row.valid_from) == start and valid_on(row, start)]
+
+    result = _price_result(variants, selected, approved)
+    result["detail"] = f"Recorded price schedule starting {start.isoformat()}. " + result["detail"]
+    return {**result, "active_status": active["status"], "match_basis": "Recorded schedule",
+            "recorded_valid_from": start.isoformat()}
+
+
 def reconcile_selling_prices(docs, today):
-    """Compare the live eligible prices, independent of stage and launch dates."""
+    """Compare recorded selling prices and separately report today’s active-price match."""
     results = {}
     eligible = {}
     for doc in docs:
@@ -224,14 +258,14 @@ def reconcile_selling_prices(docs, today):
         elif not doc.get("item_template"):
             results[doc.model_code] = _pending("Link the exact ERP Item Template to check its prices.")
         else:
-            eligible[doc.model_code] = (doc.item_template, approved)
+            eligible[doc.model_code] = (doc.item_template, approved, doc.get("price_effective_date"))
     if not eligible:
         return results
 
     try:
         if not (frappe.has_permission("Item", "read") and frappe.has_permission("Item Price", "read")):
             raise frappe.PermissionError
-        templates = sorted({template for template, _ in eligible.values()})
+        templates = sorted({template for template, _, _ in eligible.values()})
         item_templates = {
             row.name: row.item_code for row in _complete_rows(
                 "Item", {"name": ("in", templates), "has_variants": 1, "disabled": 0},
@@ -254,27 +288,27 @@ def reconcile_selling_prices(docs, today):
                 PRICE_FIELDS,
             )
             for row in rows:
-                if (not any(row.get(key) for key in ("customer", "supplier", "batch_no", "packing_unit"))
-                    and (not row.valid_from or getdate(row.valid_from) <= today)
-                    and (not row.valid_upto or getdate(row.valid_upto) >= today)):
+                if not any(row.get(key) for key in ("customer", "supplier", "batch_no", "packing_unit")):
                     prices[row.item_code].append(row)
     except frappe.PermissionError:
         results.update({code: _pending("The full ERP Item and Item Price scope could not be verified.")
                         for code in eligible})
         return results
 
-    for code, (template, approved) in eligible.items():
+    for code, (template, approved, expected_start) in eligible.items():
         if item_templates.get(template) != code:
             results[code] = _pending("The linked Item Template does not match this enabled model.")
             continue
         rows = variants[template]
-        results[code] = _price_result(rows, (price for item in rows for price in prices[item]), approved)
+        results[code] = _recorded_price_result(
+            rows, (price for item in rows for price in prices[item]), approved, today, expected_start,
+        )
     return results
 
 
 @frappe.whitelist(methods=["GET"])
 def get_selling_price_readiness(model_codes):
-    """Return current ERP price evidence for up to 50 explicit model codes."""
+    """Return recorded and active ERP price checks for up to 50 exact models."""
     codes = frappe.parse_json(model_codes)
     if (not isinstance(codes, list) or not 1 <= len(codes) <= MAX_MODELS
         or any(not isinstance(code, str) or not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{0,63}", code)
@@ -282,7 +316,8 @@ def get_selling_price_readiness(model_codes):
         frappe.throw("Supply 1 to 50 distinct exact Product Lifecycle model codes.")
     docs = frappe.get_list(
         "Product Lifecycle", filters={"name": ("in", codes)},
-        fields=["name", "model_code", "item_template", "approved_price_sar"], limit_page_length=MAX_MODELS,
+        fields=["name", "model_code", "item_template", "approved_price_sar", "price_effective_date"],
+        limit_page_length=MAX_MODELS,
     )
     today = getdate()
     results = reconcile_selling_prices(docs, today)
