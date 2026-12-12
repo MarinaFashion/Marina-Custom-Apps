@@ -70,10 +70,8 @@ def refresh_tracker(doc, approval, today):
     doc.qty_purchased = as_text(ordered)
     doc.received_qty = as_text(received)
     approved = number(doc.approved_price_sar) if approval else None
-    result = reconcile_selling_prices([doc], today)[doc.model_code]
-    doc.price_list_status = result["status"]
-    if result["status"] != "Matched":
-        notes.append(result["detail"])
+    from .first_price import refresh_document
+    refresh_document(doc)
     doc.total_value_sar = as_text(total_value(approved, number(doc.get("proposed_price_sar")), received, ordered))
     doc.tracker_reconciliation = "\n".join(notes) or None
 

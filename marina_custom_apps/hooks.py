@@ -105,6 +105,7 @@ override_doctype_dashboards = {
 scheduler_events = {
     "daily": [
         "marina_custom_apps.stock_transfer_audit.alerts.send_daily_stock_transfer_control_alerts",
+        "marina_custom_apps.marina_custom_apps.doctype.product_lifecycle.first_price.refresh_daily",
     ],
 }
 

@@ -68,6 +68,8 @@
     "received_qty",
     "tracker_reconciliation",
     "layout_pricing_actuals",
+    "first_std_price_sar",
+    "first_std_price_checked_at",
     "price_list_status",
     "total_value_sar",
     "margin_pct",
@@ -518,8 +520,24 @@
       "fieldtype": "Column Break"
     },
     {
+      "fieldname": "first_std_price_sar",
+      "label": "First STD Price (SAR)",
+      "fieldtype": "Currency",
+      "options": "currency",
+      "permlevel": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "first_std_price_checked_at",
+      "label": "First STD Price Checked At",
+      "fieldtype": "Datetime",
+      "permlevel": 1,
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
       "fieldname": "price_list_status",
-      "label": "Price List",
+      "label": "ERP Price Match",
       "fieldtype": "Data",
       "read_only": 1,
       "permlevel": 1
