@@ -10,6 +10,9 @@ body { margin: 0; background: #dedbd8; color: #2D2926; font-family: Arial, sans-
 header { height: 15mm; border-bottom: 0.3mm solid #C0A392; display: flex; align-items: center; justify-content: space-between; gap: 12mm; }
 .heading { flex: 1; display: flex; justify-content: space-between; gap: 4mm; font-size: 11pt; }
 .heading span { overflow-wrap: anywhere; }
+.item-heading { justify-content: flex-start; gap: 7mm; }
+.page-totals { flex: 1; min-width: 0; font-size: 11pt; line-height: 1.2; }
+.item-heading .logo { margin-left: auto; }
 h1 { margin: 0; font-size: 20pt; font-weight: normal; overflow-wrap: anywhere; }
 .logo { width: 48mm; max-height: 12mm; object-fit: contain; flex-shrink: 0; }
 .brand { font-family: Georgia, serif; font-size: 25pt; font-weight: normal; letter-spacing: 2px; color: #551C25; }
@@ -38,22 +41,32 @@ footer { display: flex; justify-content: space-between; border-top: 0.3mm solid 
 <div class="picture">{% if design.report_image %}<img src="{{ design.report_image | e }}" alt="{{ (design.design_number or design.name) | e }}">{% else %}<div class="empty">No image</div>{% endif %}</div>
 <div class="milestone">{{ design.milestone_caption | e }}</div>
 {% endmacro %}
+{% set labels = {"dress": "Dresses", "dresses": "Dresses", "set": "Sets", "sets": "Sets", "skirt": "Skirts", "skirts": "Skirts", "pant": "Pants", "pants": "Pants", "trouser": "Pants", "trousers": "Pants", "top": "Tops", "blouse": "Blouses", "jacket": "Jackets"} %}
+{% set priority = ["Dresses", "Sets", "Skirts", "Pants"] %}
+{% set report = namespace(lines=[], incomplete=0) %}
 {% for board in boards %}
+{% set report.lines = report.lines + board.commercial_summary %}
+{% set report.incomplete = report.incomplete + board.incomplete_sets %}
 {% set title = board.title %}{% set cover = board.cover %}{% set season = board.season %}{% set drop = board.drop %}{% set pages = board.grid_pages %}
-{% set heading %}<h1>{{ title | e }}</h1>{% if logo %}<img class="logo" src="{{ logo | e }}" alt="Marina">{% endif %}{% endset %}
 <section class="sheet"><header><h1>{{ board.cover_heading | e }}</h1>{% if logo %}<img class="logo" src="{{ logo | e }}" alt="Marina">{% endif %}</header>
 <div class="cover-art">{% if cover %}<img src="{{ cover | e }}" alt="Mood Board">{% else %}<div class="empty">Mood Board image unavailable</div>{% endif %}</div>
 <footer><span>{{ season | e }} {{ board.year | e }}</span><span>{% if drop %}Drop {{ drop | e }}{% endif %}</span></footer></section>
-<section class="sheet"><header><h1>{{ title | e }} · Final Product Summary</h1></header>
-<table class="summary"><thead><tr><th>Fashion Category</th><th>Fashion Subcategory</th><th>Final Products</th><th>Planned Qty</th><th>Planned Direct Cost</th></tr></thead>
-<tbody>{% for line in board.commercial_summary %}<tr>
-<td>{{ line.category | e }}</td><td>{{ line.subcategory | e }}</td><td>{{ line.products }}</td><td>{{ line.qty }}</td>
-<td>{% for currency, amount in line.costs.items() %}{{ currency | e }} {{ "{:,.2f}".format(amount) }}{% if not loop.last %} / {% endif %}{% endfor %}</td>
-</tr>{% endfor %}</tbody></table>
-{% if board.incomplete_sets %}<p>Incomplete or not fully visible Set components (not counted): {{ board.incomplete_sets }}</p>{% endif %}
-</section>
 {% for page in pages %}
-<section class="sheet"><header>{{ heading }}</header>
+{% set counts = namespace(labels=[]) %}
+{% for row in page %}
+{% for group in row %}
+{% if group.kind != "Incomplete Set" %}
+{% set part = group.parts[0] %}
+{% set label = (part.subcategory or part.category or "Unclassified") | trim %}
+{% set counts.labels = counts.labels + ["Sets" if group.kind == "Set" else labels.get(label | lower, label or "Unclassified")] %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+<section class="sheet"><header class="item-heading">
+<h1>{{ title | e }}</h1>
+<div class="page-totals"><strong>Total {{ counts.labels | length }}</strong>{% if counts.labels %} ({% set details = namespace(parts=[]) %}{% for label in priority + (counts.labels | unique | sort | reject("in", priority) | list) %}{% set count = counts.labels | select("equalto", label) | list | length %}{% if count %}{% set details.parts = details.parts + [label ~ " " ~ count] %}{% endif %}{% endfor %}{{ details.parts | join(", ") | e }}){% endif %}</div>
+{% if logo %}<img class="logo" src="{{ logo | e }}" alt="Marina">{% endif %}
+</header>
 <table class="grid"><colgroup>{% for i in range(8) %}<col style="width:12.5%">{% endfor %}</colgroup><tbody>
 {% for row in page %}<tr>
 {% for group in row %}<td colspan="{{ group.parts | length }}">
@@ -67,4 +80,29 @@ footer { display: flex; justify-content: space-between; border-top: 0.3mm solid 
 <footer><span>{{ season | e }} {{ board.year | e }}</span><span>{{ loop.index }} / {{ pages | length }}</span><span>{% if drop %}Drop {{ drop | e }}{% endif %}</span></footer>
 </section>{% endfor %}
 {% endfor %}
+{% if boards %}
+<section class="sheet"><header><h1>All Mood Boards · Final Product Summary</h1>{% if logo %}<img class="logo" src="{{ logo | e }}" alt="Marina">{% endif %}</header>
+<table class="summary"><thead><tr><th>Fashion Category</th><th>Fashion Subcategory</th><th>Final Products</th><th>Planned Qty</th><th>Planned Direct Cost</th></tr></thead>
+<tbody>
+{% for category, category_lines in report.lines | groupby("category") %}
+{% for subcategory, lines in category_lines | groupby("subcategory") %}
+{% set costs = namespace(entries=[]) %}
+{% for line in lines %}
+{% set costs.entries = costs.entries + (line.costs.items() | list) %}
+{% endfor %}
+<tr>
+<td>{{ category | e }}</td><td>{{ subcategory | e }}</td>
+<td>{{ lines | sum(attribute="products") }}</td><td>{{ lines | sum(attribute="qty") }}</td>
+<td>{% for currency, entries in costs.entries | groupby(0) %}{{ currency | e }} {{ "{:,.2f}".format(entries | sum(attribute=1)) }}{% if not loop.last %} / {% endif %}{% endfor %}</td>
+</tr>
+{% endfor %}
+{% else %}
+<tr><td colspan="5">No final products to summarize.</td></tr>
+{% endfor %}
+</tbody>
+<tfoot><tr><th colspan="2">Total</th><th>{{ report.lines | sum(attribute="products") }}</th><th>{{ report.lines | sum(attribute="qty") }}</th><th></th></tr></tfoot>
+</table>
+{% if report.incomplete %}<p>Incomplete or not fully visible Set components (not counted): {{ report.incomplete }}</p>{% endif %}
+</section>
+{% endif %}
 </body></html>
