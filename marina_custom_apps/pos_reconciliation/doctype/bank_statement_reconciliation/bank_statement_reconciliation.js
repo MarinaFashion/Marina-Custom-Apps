@@ -92,7 +92,7 @@ function bsr_render(frm) {
                 <td class="bsr-select-cell"><input type="checkbox" class="bsr-row-select" aria-label="${__("Select GL row")}"></td>
                 <td>${canExclude ? `<button class="btn btn-xs btn-default bsr-exclude-row" data-source-type="GL Entry" data-record-name="${bsr_escape(row.name)}">${__("Exclude")}</button>` : "—"}</td>
                 <td>${bsr_escape(row.date || "")}</td>
-                <td><a href="${bsr_escape(bsr_transaction_href("GL Entry", row.name))}" target="_blank" rel="noopener noreferrer" class="bsr-open-doc">${bsr_escape(row.transaction_id || row.name)}</a></td>
+                <td>${bsr_gl_voucher_html(row)}</td>
                 <td>${bsr_escape(row.reference_number || "—")}</td>
                 <td class="bsr-description">${bsr_escape(row.description || "—")}</td>
                 <td class="text-right">${bsr_money(row.amount)}</td>
@@ -159,7 +159,7 @@ function bsr_render(frm) {
                             <th class="bsr-select-cell"><input type="checkbox" class="bsr-select-visible" aria-label="${__("Select all filtered rows")}" title="${__("Select all filtered rows")}"></th>
                             <th>${__("Actions")}</th>
                             <th>${__("Date")}</th>
-                            <th>${__("Transaction ID")}</th>
+                            <th>${__(bsr_column_names("gl")[3])}</th>
                             <th>${__("Reference #")}</th>
                             <th>${__("Description")}</th>
                             <th class="text-right">${__("Amount")}</th>
@@ -205,7 +205,7 @@ function bsr_render(frm) {
 
 // Independent, display-only column filtering for Bank and GL tables.
 function bsr_column_filter_header(side) {
-    return '<tr class="bsr-column-filter-row">' + BSR_COLUMN_NAMES.map((name, i) => {
+    return '<tr class="bsr-column-filter-row">' + bsr_column_names(side).map((name, i) => {
         if (i < 2) return '<td></td>'; // Select and Actions are not searchable.
         return '<td><input type="text" class="form-control input-xs bsr-column-search" ' +
             'data-side="' + side + '" data-column="' + i + '" ' +
@@ -603,14 +603,23 @@ function bsr_money(value) {
     return format_currency(number, frappe.defaults.get_default("currency") || "SAR");
 }
 
+function bsr_gl_voucher_html(row) {
+    const label = bsr_escape(row.voucher_no || "—");
+    const href = bsr_transaction_href(row.voucher_type, row.voucher_no);
+    return href === "#"
+        ? label
+        : `<a href="${bsr_escape(href)}" target="_blank" rel="noopener noreferrer" class="bsr-open-doc">${label}</a>`;
+}
+
 function bsr_transaction_href(doctype, name) {
     // Real, browser-navigable links preserve the reconciliation working tab.
     // Explicit route slugs avoid dependence on the Frappe client router's state.
     const routes = {
-        "GL Entry": "gl-entry",
+        "Journal Entry": "journal-entry",
+        "Payment Entry": "payment-entry",
         "Marina Bank Statement Transaction": "marina-bank-statement-transaction",
     };
-    const route = routes[doctype];
+    const route = Object.prototype.hasOwnProperty.call(routes, doctype) && routes[doctype];
     if (!route || !name) return "#";
     return "/app/" + route + "/" + encodeURIComponent(String(name));
 }
@@ -672,6 +681,12 @@ function bsr_styles() {
 
 
 const BSR_COLUMN_NAMES = ["Select", "Actions", "Date", "Transaction ID", "Reference #", "Description", "Amount", "Match #"];
+function bsr_column_names(side) {
+    return side === "gl"
+        ? BSR_COLUMN_NAMES.map((name, index) => index === 3 ? "Voucher No" : name)
+        : BSR_COLUMN_NAMES;
+}
+
 const BSR_COLUMN_DEFAULTS = [65, 74, 100, 165, 145, 270, 140, 105];
 
 function bsr_column_key(side) {
@@ -788,7 +803,7 @@ function bsr_setup_columns(frm) {
         $panel.find(".bsr-columns-menu").remove();
         const prefs = bsr_column_preferences(side);
         const $menu = $('<div class="bsr-columns-menu"></div>');
-        BSR_COLUMN_NAMES.forEach((name, index) => {
+        bsr_column_names(side).forEach((name, index) => {
             const $label = $('<label style="margin:0;font-weight:normal;"></label>');
             const $check = $('<input type="checkbox" style="margin-right:4px;">')
                 .prop("checked", prefs.visible[index])
