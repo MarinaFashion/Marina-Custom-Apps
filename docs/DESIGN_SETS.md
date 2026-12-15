@@ -1,0 +1,13 @@
+# Design Sets
+
+Design Code remains the unit of design, tech pack and milestone follow-up. Mark one Uppers and one Bottoms Design Code in the same Mood Board as Part of Set and select the opposite piece. Saving updates the reverse link in the same transaction. The server rejects multiple partners, self-links, cross-board pairs and links that would orphan existing Item identities. To re-pair, unlink first. Existing bottom-side production rows are not silently moved or removed.
+
+The Uppers design owns the only planned Item Code and its Size allocation rows, planned selling price, and unit direct cost. Both component forms show the same shared plan; the Bottoms component opens the editable Uppers plan rather than creating a second reservation. Pending sets cannot reserve production Items or enter production. ERP Item creation remains an explicit permission-checked action through the existing preview/confirmation flow. It creates one template plus one variant per positive Size, classifies the final Item as Dresses / Set through configured mappings and supported Marina Item fields, and does not create a price-list entry or stock posting.
+
+Mood Board Overview displays each set side by side with separate milestone captions. The commercial summary and report export count it and its plan once; incomplete or restricted groups are not counted. Component rows and operational dashboard milestones remain separate. Costs are grouped by currency without conversion. Existing unrelated designs are not backfilled or reclassified.
+
+## Demo acceptance
+1. Use a new same-board Uppers and Bottoms pair. Pair from Bottoms; reload both forms. Verify linking from Uppers also works. Try a self-link, same-category link, another person's restricted design, and a second Set using either member. All must fail.
+2. Enter one template, two Size quantities, planned selling price, and unit direct cost on the shared plan via either component's navigation. Verify identical readback on both, one quantity/cost on the report, and two component cards in one Set box. Incomplete and single-piece-permission views must not leak sibling details or add quantities.
+3. For an authorized Demo Item creator only: preview and confirm once, verify one Dresses / Set template and one variant per Size, try creating again, and verify independent milestone history. Never use Live records to perform these tests.
+4. Verify a standalone design and the unmodified standalone creation path; try unlinking or deleting a linked component with an existing ERP Item and confirm rejection. No Live migration, activation or release is part of this branch.

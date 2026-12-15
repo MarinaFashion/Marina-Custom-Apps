@@ -23,23 +23,45 @@ footer { display: flex; justify-content: space-between; border-top: 0.3mm solid 
 .picture img { width: 100%; height: 100%; object-fit: contain; }
 .empty { color: #827570; font-size: 10pt; text-align: center; padding-top: 20mm; }
 .milestone { margin-top: 1.5mm; padding: 1.5mm 1mm; border: 0.25mm solid #C0A392; background: #F2EBE7; color: #2D2926; text-align: center; font-size: 8pt; line-height: 1.25; overflow-wrap: anywhere; }
+.pair { border: 0.6mm solid #8A4D54; background: #EADAD5; padding: 1mm; }
+.pair-label { color: #551C25; text-align: center; font-weight: bold; font-size: 9pt; }
+.pair-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm; }
+.pair .picture { height: 48mm; }
+.pair .code { background: #72404A; }
+.summary { border-collapse: collapse; width: 100%; margin: 5mm 0; }
+.summary th, .summary td { border-bottom: 0.25mm solid #C0A392; padding: 2.5mm 2mm; text-align: left; }
 @media print { body { background: white; } .sheet { margin: 0; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style></head>
 <body>
+{% macro card(design) %}
+<div class="code">{{ (design.design_number or design.name) | e }}</div>
+<div class="picture">{% if design.report_image %}<img src="{{ design.report_image | e }}" alt="{{ (design.design_number or design.name) | e }}">{% else %}<div class="empty">No image</div>{% endif %}</div>
+<div class="milestone">{{ design.milestone_caption | e }}</div>
+{% endmacro %}
 {% for board in boards %}
-{% set title = board.title %}{% set cover = board.cover %}{% set season = board.season %}{% set drop = board.drop %}{% set pages = board.pages %}
+{% set title = board.title %}{% set cover = board.cover %}{% set season = board.season %}{% set drop = board.drop %}{% set pages = board.grid_pages %}
 {% set heading %}<h1>{{ title | e }}</h1>{% if logo %}<img class="logo" src="{{ logo | e }}" alt="Marina">{% endif %}{% endset %}
 <section class="sheet"><header><h1>{{ board.cover_heading | e }}</h1>{% if logo %}<img class="logo" src="{{ logo | e }}" alt="Marina">{% endif %}</header>
 <div class="cover-art">{% if cover %}<img src="{{ cover | e }}" alt="Mood Board">{% else %}<div class="empty">Mood Board image unavailable</div>{% endif %}</div>
 <footer><span>{{ season | e }} {{ board.year | e }}</span><span>{% if drop %}Drop {{ drop | e }}{% endif %}</span></footer></section>
+<section class="sheet"><header><h1>{{ title | e }} · Final Product Summary</h1></header>
+<table class="summary"><thead><tr><th>Fashion Category</th><th>Fashion Subcategory</th><th>Final Products</th><th>Planned Qty</th><th>Planned Direct Cost</th></tr></thead>
+<tbody>{% for line in board.commercial_summary %}<tr>
+<td>{{ line.category | e }}</td><td>{{ line.subcategory | e }}</td><td>{{ line.products }}</td><td>{{ line.qty }}</td>
+<td>{% for currency, amount in line.costs.items() %}{{ currency | e }} {{ "{:,.2f}".format(amount) }}{% if not loop.last %} / {% endif %}{% endfor %}</td>
+</tr>{% endfor %}</tbody></table>
+{% if board.incomplete_sets %}<p>Incomplete or not fully visible Set components (not counted): {{ board.incomplete_sets }}</p>{% endif %}
+</section>
 {% for page in pages %}
 <section class="sheet"><header>{{ heading }}</header>
 <table class="grid"><colgroup>{% for i in range(8) %}<col style="width:12.5%">{% endfor %}</colgroup><tbody>
-{% for row in page | batch(8, none) %}<tr>
-{% for design in row %}<td>{% if design %}
-<div class="code">{{ (design.design_number or design.name) | e }}</div>
-<div class="picture">{% if design.report_image %}<img src="{{ design.report_image | e }}" alt="{{ (design.design_number or design.name) | e }}">{% else %}<div class="empty">No image</div>{% endif %}</div>
-<div class="milestone">{{ design.milestone_caption | e }}</div>
+{% for row in page %}<tr>
+{% for group in row %}<td colspan="{{ group.parts | length }}">
+{% if group.kind == "Set" %}<div class="pair"><div class="pair-label">Set</div><div class="pair-cards">
+{% for design in group.parts %}<div>{{ card(design) }}</div>{% endfor %}
+</div></div>{% else %}
+{% if group.kind == "Incomplete Set" %}<div class="pair-label">Incomplete Set</div>{% endif %}
+{{ card(group.parts[0]) }}
 {% endif %}</td>{% endfor %}</tr>{% endfor %}
 </tbody></table>
 <footer><span>{{ season | e }} {{ board.year | e }}</span><span>{{ loop.index }} / {{ pages | length }}</span><span>{% if drop %}Drop {{ drop | e }}{% endif %}</span></footer>

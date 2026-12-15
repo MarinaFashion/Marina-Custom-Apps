@@ -69,11 +69,13 @@ def _configuration():
     return group, uom, rows
 
 
-def _fields(design, production_row, mappings):
+def _fields(design, production_row, mappings, classification=None):
     result = {"Template": {}, "Variant": {}}
     for row in mappings:
         source = design if row.source_doctype == "Design Code" else production_row
-        value = source.get(row.source_field)
+        value = (classification[row.source_field]
+                 if classification and row.source_doctype == "Design Code" and row.source_field in classification
+                 else source.get(row.source_field))
         if cint(row.required_for_creation) and value in (None, ""):
             frappe.throw("Required mapping is empty: {}.{}".format(row.source_doctype, row.source_field))
         if value in (None, ""):
@@ -118,6 +120,8 @@ def _check_collisions(template_code, size_rows):
 
 
 def _payload(design, production_key, check_collision=True):
+    from marina_custom_apps.design_management.design_sets import item_classification
+    classification = item_classification(design)
     row, allocations = _selected(design, production_key)
     group, uom, mappings = _configuration()
     template = (row.item_code or "").strip()
@@ -126,7 +130,13 @@ def _payload(design, production_key, check_collision=True):
     sizes = _size_rows(template, allocations)
     if check_collision:
         _check_collisions(template, sizes)
-    mapped = _fields(design, row, mappings)
+    mapped = _fields(design, row, mappings, classification) if classification else _fields(design, row, mappings)
+    if classification:
+        item_meta = frappe.get_meta("Item")
+        for scope in ("Template", "Variant"):
+            for field, key in (("custom_item_main_group", "category"), ("item_sub_group", "subcategory")):
+                if item_meta.has_field(field):
+                    mapped[scope][field] = classification[key]
     return {"design_code": design.name, "production_key": production_key,
             "template_code": template, "item_group": group, "stock_uom": uom,
             "size_attribute": "Size", "sizes": sizes, "mapped": mapped,
