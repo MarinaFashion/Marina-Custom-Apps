@@ -137,6 +137,20 @@
       "reqd": 1
     },
     {
+      "fieldname": "part_of_set",
+      "label": "Part of Set",
+      "fieldtype": "Check",
+      "default": "0",
+      "depends_on": "eval:doc.category === 'Uppers' || doc.category === 'Bottoms'"
+    },
+    {
+      "fieldname": "set_partner",
+      "label": "Set Partner",
+      "fieldtype": "Link",
+      "options": "Design Code",
+      "depends_on": "eval:doc.part_of_set && (doc.category === 'Uppers' || doc.category === 'Bottoms')"
+    },
+    {
       "fieldname": "cb_classification",
       "label": "",
       "fieldtype": "Column Break"
@@ -252,6 +266,12 @@
       "fieldtype": "Section Break"
     },
     {
+      "fieldname": "shared_set_plan",
+      "label": "Shared Set Plan",
+      "fieldtype": "HTML",
+      "depends_on": "eval:doc.part_of_set && doc.category === 'Bottoms'"
+    },
+    {
       "fieldname": "production_currency",
       "label": "Production Currency",
       "fieldtype": "Link",
@@ -356,6 +376,8 @@
     "sb_classification",
     "category",
     "subcategory",
+    "part_of_set",
+    "set_partner",
     "cb_classification",
     "year",
     "season",
@@ -375,6 +397,7 @@
     "pantone_components",
     "tab_production",
     "sb_production",
+    "shared_set_plan",
     "production_currency",
     "production_total_qty",
     "production_total_cost",

@@ -48,6 +48,17 @@
       "columns": 2
     },
     {
+      "fieldname": "planned_selling_price",
+      "label": "Planned Selling Price",
+      "fieldtype": "Currency",
+      "options": "currency",
+      "non_negative": 1,
+      "precision": 2,
+      "description": "Planned selling price for the shared set; does not create an Item Price.",
+      "in_list_view": 1,
+      "columns": 2
+    },
+    {
       "fieldname": "quantity",
       "label": "Total Qty",
       "fieldtype": "Int",
@@ -82,6 +93,7 @@
     "color_name",
     "currency",
     "unit_cost",
+    "planned_selling_price",
     "quantity",
     "total_cost",
     "edit_sizes",

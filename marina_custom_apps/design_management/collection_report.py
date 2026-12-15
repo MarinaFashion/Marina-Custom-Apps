@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 import frappe
 
+from marina_custom_apps.design_management.design_sets import commercial_summary, pack_grid, product_groups
+
 MAX_DESIGNS = 1000
 PAGE_SIZE = 24
 
@@ -76,7 +78,9 @@ def board_context(mood_board):
     if not frappe.has_permission('Design Code', 'read'):
         frappe.throw('Design Code read permission required', frappe.PermissionError)
     designs = frappe.get_list('Design Code', filters={'mood_board': board.name},
-        fields=['name', 'design_number', 'image', 'category', 'report_position'],
+        fields=['name', 'design_number', 'image', 'category', 'subcategory', 'report_position',
+                'part_of_set', 'set_partner', 'production_currency', 'production_total_qty',
+                'production_total_cost'],
         order_by='name asc', limit_page_length=MAX_DESIGNS + 1)
     if len(designs) > MAX_DESIGNS:
         frappe.throw('This report supports up to 1,000 designs per Mood Board')
@@ -98,6 +102,16 @@ def board_context(mood_board):
     for design in designs:
         design['report_image'] = safe_image(design.get('image'))
         design['milestone_caption'] = milestone_caption(grouped[design['name']])
+    products = list(product_groups(designs))
+    summary, incomplete = commercial_summary(products)
+    for kind, parts in products:
+        if kind == 'Incomplete Set':
+            for design in parts:
+                design['final_category'], design['final_subcategory'], design['final_count'] = '', '', 0
+        else:
+            category, subcategory = ('Dresses', 'Set') if kind == 'Set' else (parts[0].get('category'), parts[0].get('subcategory'))
+            for index, design in enumerate(parts):
+                design['final_category'], design['final_subcategory'], design['final_count'] = category, subcategory, int(index == 0)
     display_name = mood_board_display_name(board.mood_board_name or board.name)
     return {
         'title': display_name,
@@ -108,6 +122,9 @@ def board_context(mood_board):
         'collection': board.collection or '',
         'drop': board.drop or '',
         'pages': [designs[i:i + PAGE_SIZE] for i in range(0, len(designs), PAGE_SIZE)],
+        'grid_pages': pack_grid(products),
+        'commercial_summary': summary,
+        'incomplete_sets': incomplete,
     }
 
 

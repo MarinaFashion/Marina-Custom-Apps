@@ -1,3 +1,57 @@
+function marina_shared_set_has_external_plan(frm) {
+    return frm.doc.part_of_set && (!frm.doc.set_partner || frm.doc.category === "Bottoms");
+}
+
+function marina_render_shared_set(frm) {
+    const w = frm.fields_dict.overview_summary?.$wrapper;
+    if (!w || !frm.doc.part_of_set) return;
+    const production = frm.fields_dict.shared_set_plan?.$wrapper;
+    const message = value => { w.text(value); production?.text(value); };
+    if (frm.is_new() || frm.is_dirty() || !frm.doc.set_partner) {
+        message(__("Save and link both Set pieces to view their shared plan."));
+        return;
+    }
+    const design = frm.doc.name;
+    const token = (frm.__marina_set_request || 0) + 1;
+    frm.__marina_set_request = token;
+    message(__("Loading the shared Set plan…"));
+    frappe.call({
+        method: "marina_custom_apps.design_management.design_sets.overview",
+        args: {design_code: design}
+    }).then(({message: plan}) => {
+        if (frm.doc.name !== design || frm.__marina_set_request !== token || frm.is_dirty()) return;
+        w.empty();
+        if (!plan?.complete) {
+            message(__("Set incomplete or shared plan not accessible."));
+            return;
+        }
+        const box = $("<div>").addClass("border rounded p-3 mb-2");
+        box.append($("<strong>").text(__("Set · Shared Production Plan")));
+        box.append($("<div>").text(__("Qty: {0} · Direct Cost: {1} {2}",
+            [plan.qty || 0, plan.cost || 0, plan.currency || ""])));
+        (plan.items || []).forEach(row => {
+            const sizes = (row.sizes || []).map(s => s.size + ": " + s.qty).join("  |  ");
+            box.append($("<div>").text(__("{0} · Selling Price: {1} · Unit Cost: {2} · {3}",
+                [row.code, row.price ?? "", row.unit_cost ?? "", sizes])));
+        });
+        if (plan.owner !== design) {
+            box.append($("<button>").attr("type", "button").addClass("btn btn-default btn-sm mt-2")
+                .text(__("Open Shared Production Plan")).on("click", () => {
+                    if (frm.is_dirty()) {
+                        frappe.msgprint(__("Save or discard changes before opening the shared plan."));
+                        return;
+                    }
+                    frappe.set_route("Form", "Design Code", plan.owner);
+                }));
+        }
+        w.append(box);
+        if (production) production.empty().append(box.clone(true));
+    }).catch(() => {
+        if (frm.doc.name === design && frm.__marina_set_request === token)
+            message(__("Could not load the shared Set plan."));
+    });
+}
+
 /* The editable Design Team Snapshot is the only ownership input.
    Read scoped defaults from the selected Mood Board; never re-fetch on every
    refresh or overwrite employee edits while the Design is unsaved. */
@@ -218,6 +272,12 @@ frappe.ui.form.on("Design Code", {
         frm.set_query("subcategory", () => ({
             filters:{parent_category:frm.doc.category || "",is_active:1}
         }));
+        frm.set_query("set_partner", () => ({filters: {
+            category: {Uppers: "Bottoms", Bottoms: "Uppers"}[frm.doc.category] || "!",
+            mood_board: frm.doc.mood_board || "!",
+            name: ["!=", frm.doc.name],
+            set_partner: frm.doc.set_partner ? ["in", [frm.doc.name, ""]] : ["is", "not set"]
+        }}));
         // The actual Size cell is a Link field, not a free-text Data input.
         frm.set_query("size", "sizes", () => ({
             filters: {is_active: 1}
@@ -306,13 +366,26 @@ frappe.ui.form.on("Design Code", {
         }
         // The shared Marina username form handler performs one scoped lookup.
         // A new Design Code may be fully prepared, including sizes, before its first save.
+        const externalPlan = marina_shared_set_has_external_plan(frm);
+        frm.toggle_display(["production_items", "production_currency", "production_size_overview",
+            "production_total_qty", "production_total_cost"], !externalPlan);
+        frm.fields_dict.production_items?.grid?.update_docfield_property("planned_selling_price", "hidden", !frm.doc.part_of_set);
         const may_edit = frm.is_new() || (typeof frm.has_perm === "function"
             ? frm.has_perm("write") : Boolean(frm.perm && frm.perm[0] && frm.perm[0].write));
         if (may_edit) {
             frm.add_custom_button(__("Choose Sizes"),()=>
                 marina_r4_choose_sizes(frm),__("Production"));
+            if (!externalPlan) {
             marina_r7_add_item_creation_button(frm);
             frm.add_custom_button(__("Add Production Item"), () => {
+                if (marina_shared_set_has_external_plan(frm)) {
+                    frappe.msgprint(__("Save the Set and edit its shared Uppers production plan."));
+                    return;
+                }
+                if (frm.doc.part_of_set && (frm.doc.production_items || []).length) {
+                    frappe.msgprint(__("A Set can have only one planned Item Code."));
+                    return;
+                }
                 const row=frm.add_child("production_items");
                 row.production_key=marina_production_key();
                 row.currency=frm.doc.production_currency;
@@ -345,8 +418,14 @@ frappe.ui.form.on("Design Code", {
                 dialog.show();
                 dialog.set_value("code",choices[0].item_code);
             }, __("Production"));
+            }
         }
     },
+    part_of_set(frm) {
+        if (!frm.doc.part_of_set) frm.set_value("set_partner", null);
+        marina_r8_render_overview(frm);
+    },
+    set_partner(frm) { marina_r8_render_overview(frm); },
     category(frm) {frm.set_value("subcategory",null);},
     mood_board(frm) {
         const board=frm.doc.mood_board;
@@ -368,7 +447,7 @@ frappe.ui.form.on("Design Code", {
     },
     development_stage(frm) {
         if (frm.doc.development_stage==="In Production"
-            && !(frm.doc.production_items||[]).length) {
+            && !marina_shared_set_has_external_plan(frm) && !(frm.doc.production_items||[]).length) {
             frappe.msgprint(__("Production Items, unit costs and size quantities are required before saving as In Production."));
         }
     },
@@ -755,6 +834,7 @@ function marina_r7_add_item_creation_button(frm) {
 function marina_r8_render_overview(frm) {
     const w=frm.fields_dict.overview_summary?.$wrapper;
     if(!w)return;
+    if (frm.doc.part_of_set) { marina_render_shared_set(frm); return; }
     const e=v=>frappe.utils.escape_html(String(v??""));
     w.html('<div class="row"><div class="col-sm-6"><strong>'+__("Production Qty")+'</strong><div>'+
         e(frm.doc.production_total_qty||0)+'</div></div><div class="col-sm-6"><strong>'+

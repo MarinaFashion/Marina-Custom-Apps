@@ -125,7 +125,13 @@ class DesignCode(Document):
             if component.pantone not in active_pantones:
                 frappe.throw("Inactive or unknown Pantone")
 
-        self.validate_production_items(before, allowed_sizes)
+        from marina_custom_apps.design_management import design_sets
+        owner = design_sets.validate_pair(self, before)
+        if cint(self.get("part_of_set")) and self.development_stage == "In Production" and owner is None:
+            frappe.throw("Complete the Set link before setting In Production")
+        self.validate_production_items(before, allowed_sizes, shared_owner=owner)
+        if owner is not None and self.development_stage == "In Production":
+            design_sets.require_shared_plan(owner)
         if before:
             from marina_custom_apps.design_management.item_creation import prevent_linked_mutation
             prevent_linked_mutation(self, before)
@@ -154,6 +160,8 @@ class DesignCode(Document):
                 )
 
     def on_update(self):
+        from marina_custom_apps.design_management.design_sets import sync_pair
+        sync_pair(self)
         # A new responsibility snapshot is the source of truth for custody.
         # Reassign only currently active work; keep all earlier history.
         from marina_custom_apps.design_management.clean_milestones.team import sync_active_custody
@@ -201,19 +209,19 @@ class DesignCode(Document):
             row.color_image=images.get(row.pantone)
         return {r.name for r in records if r.is_active}
 
-    def validate_production_items(self, before, allowed_sizes):
+    def validate_production_items(self, before, allowed_sizes, shared_owner=None):
         items = self.get("production_items") or []
         sizes = self.get("production_size_breakdown") or []
         if len(items) > MAX_PRODUCTION_ITEMS or len(sizes) > MAX_SIZE_ROWS:
             frappe.throw("Too many production rows in one Design Code")
 
         in_production = self.development_stage == "In Production"
-        if in_production and not items:
+        if in_production and (shared_owner is None or shared_owner is self) and not items:
             frappe.throw("Add at least one Production Item before setting In Production")
         if self.production_currency:
             if not frappe.db.exists("Currency", self.production_currency):
                 frappe.throw("Unknown Production Currency")
-        elif in_production:
+        elif in_production and (shared_owner is None or shared_owner is self):
             frappe.throw("Select a Production Currency before setting In Production")
 
         previous_by_name = {
@@ -250,6 +258,11 @@ class DesignCode(Document):
                 frappe.throw("Unit Direct Cost cannot be negative")
             if in_production and unit_cost <= 0:
                 frappe.throw("Each Production Item must have a positive Unit Direct Cost")
+            if cint(self.get("part_of_set")):
+                price = flt(row.get("planned_selling_price"), 2)
+                if not isfinite(price) or price < 0:
+                    frappe.throw("Planned Set Selling Price must be a finite nonnegative number")
+                row.planned_selling_price = price
             row.unit_cost = unit_cost
             row.currency = self.production_currency
 
@@ -325,6 +338,8 @@ class DesignCode(Document):
         also checks the Marina module action permission and archives related
         milestone history before unlinking document assignments.
         """
+        if self.get("set_partner"):
+            frappe.throw("Unlink the Set before deleting either Design Code")
         from marina_custom_apps.design_management.design_deletion import (
             cleanup_before_design_trash,
         )
