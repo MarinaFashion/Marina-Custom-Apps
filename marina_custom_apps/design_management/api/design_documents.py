@@ -131,9 +131,16 @@ def related_documents(design_code):
                 "added_by", "added_on"],
         limit_page_length=500)
     by_id = {r.name: r for r in docs}
-    design_mood_board, design_designer = frappe.db.get_value(
-        "Design Code", design_code, ["mood_board", "designer"]
+    from marina_custom_apps.design_management.clean_milestones.tech_pack_matching import (
+        tech_pack_board_for,
     )
+    design = frappe.db.get_value(
+        "Design Code", design_code, ["mood_board", "tech_pack_source_board", "designer"],
+        as_dict=True,
+    )
+    if not design:
+        return []
+    design_mood_board, design_designer = tech_pack_board_for(design), design.designer
     # One bounded batch for the extra designer files; these parent
     # documents have already passed Frappe's document READ filter.
     files_by_doc = {}
