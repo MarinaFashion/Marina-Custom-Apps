@@ -36,7 +36,12 @@ class DesignCode(Document):
         # Never overwrite a user-selected Creation Date on first Save.
         if self.is_new() and not self.creation_date:
             self.creation_date = nowdate()
-        if self.mood_board:
+        before = self.get_doc_before_save()
+        if before and cint(before.get("planning_pinned_after_board_move")):
+            # Link fetches or subsequent board edits must not rewrite a moved design.
+            for field in ("year", "season", "collection", "drop"):
+                self.set(field, before.get(field))
+        elif self.mood_board:
             board = frappe.get_doc("Mood Board", self.mood_board)
             self.year, self.season, self.collection, self.drop = (
                 board.year, board.season, board.collection, board.drop)
@@ -56,6 +61,9 @@ class DesignCode(Document):
         if not frappe.has_permission("Mood Board", "read", doc=self.mood_board):
             frappe.throw("Cannot access this Mood Board", frappe.PermissionError)
         before = self.get_doc_before_save() if not self.is_new() else None
+        if cint(self.get("planning_pinned_after_board_move")) != cint(
+                before.get("planning_pinned_after_board_move") if before else 0):
+            frappe.throw("Planning protection can only be set by Move to Mood Board")
         self._validate_creation_date(before)
         if before and cint(before.get("tech_pack_not_required")) != cint(
                 self.get("tech_pack_not_required")):
