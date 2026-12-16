@@ -24,6 +24,7 @@ ACTIONS = frozenset({
     "Return to Milestone", "Clear Related Milestones", "Manage Role Permissions",
     "Assign Team Tasks", "Reassign Team Tasks", "Approve Design Cost Breakdown",
     "Send Discussion Message", "Upload Discussion Attachment",
+    "Move Design to Mood Board",
 })
 CUSTODY_ACTIONS = frozenset({"Advance Milestone Step"})
 OPERATIONS = frozenset({"read", "create", "write", "delete"})
