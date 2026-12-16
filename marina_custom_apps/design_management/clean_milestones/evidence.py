@@ -39,7 +39,7 @@ def matching_published_documents(design_code, milestone_type, evidence_type=None
     # This is resolved by indexed parent lookup + one child query, never by
     # scanning all files or silently choosing between ambiguous revisions.
     from marina_custom_apps.design_management.clean_milestones.tech_pack_matching import (
-        candidate_documents,
+        candidate_documents, tech_pack_board_for,
     )
     design = frappe.get_doc("Design Code", design_code)
     special = (
@@ -92,7 +92,7 @@ def matching_published_documents(design_code, milestone_type, evidence_type=None
                 for target in targets.get(doc.name, [])):
             continue
         if (doc.document_type == "Tech Pack" and doc.tech_pack_mood_board
-                and (doc.tech_pack_mood_board != design.mood_board
+                and (doc.tech_pack_mood_board != tech_pack_board_for(design)
                      or design.get("tech_pack_not_required")
                      or len(matched_counts.get(doc.name, [])) != 1)):
             continue
@@ -159,7 +159,8 @@ def _bind_to_milestone(doc, design_code, milestone_type, evidence_type):
         "idx": len(doc.get("assignments") or []) + 1,
         "design_code": design_code,
         "target_milestone_type": milestone_type,
-        "mood_board": frappe.db.get_value("Design Code", design_code, "mood_board"),
+        "mood_board": doc.get("tech_pack_mood_board")
+                      or frappe.db.get_value("Design Code", design_code, "mood_board"),
         "assigned_by": frappe.session.user,
         "assigned_on": now_datetime(),
     })
