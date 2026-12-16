@@ -41,6 +41,15 @@
       "in_list_view": 1
     },
     {
+      "fieldname": "planning_pinned_after_board_move",
+      "label": "Planning Pinned After Mood Board Move",
+      "fieldtype": "Check",
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1,
+      "default": "0"
+    },
+    {
       "fieldname": "assigned_merchandiser",
       "label": "Assigned Merchandiser",
       "fieldtype": "Link",
@@ -364,6 +373,7 @@
     "sb_identity",
     "design_number",
     "mood_board",
+    "planning_pinned_after_board_move",
     "assigned_merchandiser",
     "cb_identity",
     "creation_date",
