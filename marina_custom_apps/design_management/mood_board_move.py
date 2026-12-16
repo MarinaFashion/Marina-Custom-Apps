@@ -7,7 +7,7 @@ from frappe.utils import cint, get_datetime
 from marina_custom_apps.design_management.security.role_access import can_action
 
 ACTION = "Move Design to Mood Board"
-PLANNING_FIELDS = ("year", "season", "collection", "drop", "display_date")
+SAME_SCOPE_FIELDS = ("year", "season")
 OPPOSITE = {"Uppers": "Bottoms", "Bottoms": "Uppers"}
 
 
@@ -40,28 +40,14 @@ def _validate_group(designs, source):
         frappe.throw("Invalid design group")
 
 
-def _planning_matches(doc, board):
+def _scope_matches(doc, board):
     return all(str(doc.get(field) or "") == str(board.get(field) or "")
-               for field in PLANNING_FIELDS)
+               for field in SAME_SCOPE_FIELDS)
 
 
 def _validate_dependencies(doc):
-    # Until board-scoped evidence can be retained across boards, these moves
-    # fail closed. A plan is never recreated and approved costs are not moved.
-    if (not cint(doc.get("tech_pack_not_required"))
-            and (doc.get("designer") or frappe.db.exists(
-                "Design Milestone Plan Entry", {"design_code": doc.name}))):
-        frappe.throw("A design that uses the Mood Board Tech Pack cannot be moved by this action")
     if frappe.db.exists("Design Cost Breakdown", {"design_code": doc.name}):
         frappe.throw("A design with a Cost Breakdown cannot be moved by this action")
-    if frappe.db.sql(
-        """SELECT 1 FROM `tabDesign Document Assignment` a
-        INNER JOIN `tabDesign Document` d ON d.name=a.parent
-        WHERE a.parenttype='Design Document' AND a.design_code=%s
-          AND COALESCE(d.tech_pack_mood_board, '') <> '' LIMIT 1""",
-        (doc.name,),
-    ):
-        frappe.throw("A Design Document already links this design to a Mood Board Tech Pack")
 
 
 @frappe.whitelist(methods=["POST"])
@@ -91,6 +77,8 @@ def move(design_code, target_board, expected_source, expected_modified, reason):
     target = boards[target_board]
     if cint(target.docstatus) == 2:
         frappe.throw("Cannot move to a cancelled Mood Board")
+    if not target.get("collection"):
+        frappe.throw("The destination Mood Board must have a Collection")
 
     names = sorted({initial.name, initial.set_partner} - {None, ""})
     locked = {name: frappe.get_doc("Design Code", name, for_update=True)
@@ -106,19 +94,28 @@ def move(design_code, target_board, expected_source, expected_modified, reason):
     _validate_group(designs, expected_source)
 
     for doc in designs:
-        if not _planning_matches(doc, target):
-            frappe.throw("The destination must match this design's Year, Season, Collection, Drop and Display Date")
+        if not _scope_matches(doc, target):
+            frappe.throw("The destination must match this design's Year and Season")
         _validate_dependencies(doc)
 
     # All validation precedes the first write. The normal Frappe POST
     # transaction rolls back the whole move and audit if any write fails.
-    summary = "Mood Board moved from {} to {}. Reason: {}".format(
-        escape(expected_source), escape(target_board), escape(reason))
+    from marina_custom_apps.design_management.clean_milestones.tech_pack_matching import (
+        tech_pack_board_for,
+    )
     for doc in designs:
+        tech_pack_board = tech_pack_board_for(doc)
+        summary = ("Mood Board moved from {} to {}; Collection changed from {} to {}. "
+                   "Existing dates, team, milestones and Tech Pack scope retained. Reason: {}").format(
+            escape(expected_source), escape(target_board),
+            escape(str(doc.get("collection") or "")), escape(str(target.collection)),
+            escape(reason))
         # Do not run ordinary save hooks: no team, custody, milestone, or
         # shared-plan synchronization should happen for this operation.
         frappe.db.set_value("Design Code", doc.name, {
-            "mood_board": target_board, "planning_pinned_after_board_move": 1,
+            "mood_board": target_board, "collection": target.collection,
+            "planning_pinned_after_board_move": 1,
+            "tech_pack_source_board": tech_pack_board,
         })
         doc.add_comment("Info", summary)
     return {"mood_board": target_board, "moved": names}
