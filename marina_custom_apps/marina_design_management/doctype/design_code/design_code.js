@@ -291,6 +291,7 @@ frappe.ui.form.on("Design Code", {
     },
     refresh(frm) {
         marina_refresh_creation_date(frm);
+        if (!frm.is_new())frm.set_df_property("mood_board","read_only",1);
         if (!frm.is_new()) {
             const design=frm.doc.name;
             frm.__marina_design_buttons={};
@@ -352,6 +353,7 @@ frappe.ui.form.on("Design Code", {
                             }] : []),
                             {fieldtype:"Link",options:"Mood Board",fieldname:"target",
                                 label:__("Destination Mood Board"),reqd:1,
+                                description:__("Collection follows the destination. Existing Drop, Display Date, team, milestones and Tech Pack scope stay unchanged."),
                                 get_query:()=>({filters:{name:["!=",source]}})},
                             {fieldtype:"Small Text",fieldname:"reason",label:__("Reason"),reqd:1}
                         ],
