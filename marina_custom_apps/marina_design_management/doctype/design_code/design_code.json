@@ -41,6 +41,15 @@
       "in_list_view": 1
     },
     {
+      "fieldname": "tech_pack_source_board",
+      "label": "Original Tech Pack Mood Board",
+      "fieldtype": "Link",
+      "options": "Mood Board",
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
       "fieldname": "planning_pinned_after_board_move",
       "label": "Planning Pinned After Mood Board Move",
       "fieldtype": "Check",
@@ -374,6 +383,7 @@
     "design_number",
     "mood_board",
     "planning_pinned_after_board_move",
+    "tech_pack_source_board",
     "assigned_merchandiser",
     "cb_identity",
     "creation_date",
