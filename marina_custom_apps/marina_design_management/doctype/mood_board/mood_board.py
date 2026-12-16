@@ -21,7 +21,16 @@ class MoodBoard(Document):
                 names = frappe.get_all("Design Code",filters={"mood_board":self.name},pluck="name",
                                       limit_start=offset,limit_page_length=200,order_by="name asc")
                 for name in names:
-                    frappe.db.set_value("Design Code",name,changed,update_modified=False)
+                    # Qualify the UPDATE too, so a stale board list cannot overwrite a moved design.
+                    design = frappe.qb.DocType("Design Code")
+                    update = frappe.qb.update(design).where(
+                        (design.name == name) & (design.mood_board == self.name)
+                        & (design.planning_pinned_after_board_move.isnull()
+                           | (design.planning_pinned_after_board_move == 0))
+                    )
+                    for key, value in changed.items():
+                        update = update.set(design[key], value)
+                    update.run()
                 if len(names)<200:break
 
     def on_trash(self):
