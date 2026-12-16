@@ -3,6 +3,7 @@ import importlib.util
 import sys
 import types
 import unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 
@@ -79,6 +80,21 @@ class TechPackMatchingTests(unittest.TestCase):
         self.doc.tech_pack_mood_board = self.design.tech_pack_source_board
         self.design.designer = "not-an-assigned-designer@example.test"
         self.assertIsNone(self.match.designer_file(self.doc, self.design))
+
+    def test_republished_original_board_still_links_moved_design(self):
+        self.doc.name = "TP-EXAMPLE"
+        self.doc.related_milestone_type = "Tech Pack"
+        self.design.name = "DES-MOVED"
+        self.design.mood_board = "SUMMER-DESTINATION"
+        self.design.tech_pack_source_board = self.doc.tech_pack_mood_board
+        lookup = Mock(side_effect=[[self.design], []])
+        insert = Mock(return_value=True)
+        with patch.object(self.frappe, "get_all", lookup, create=True), patch.object(
+                self.match, "_insert_assignment", insert):
+            self.assertEqual(self.match.link_published_document(self.doc), 1)
+        self.assertEqual(lookup.call_args_list[0].kwargs["filters"]["tech_pack_source_board"],
+                         self.doc.tech_pack_mood_board)
+        insert.assert_called_once_with("TP-EXAMPLE", "DES-MOVED", "Tech Pack")
 
     def test_draft_superseded_or_non_tech_pack_never_matches(self):
         for key, value in (
