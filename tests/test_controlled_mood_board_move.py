@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 MODULE = (Path(__file__).resolve().parents[1] / "marina_custom_apps"
           / "design_management" / "mood_board_move.py")
 ACTION_MODULE = "marina_custom_apps.design_management.security.role_access"
+TECH_MODULE = "marina_custom_apps.design_management.clean_milestones.tech_pack_matching"
 BASE = dict(year=2027, season="Summer", collection="Hajj",
             drop="Drop- 01", display_date="2027-05-01")
 REV = "2026-12-16 10:00:00"
@@ -55,6 +56,8 @@ class MoveTests(unittest.TestCase):
         utils.get_datetime = lambda v: v
         self.role = ModuleType(ACTION_MODULE)
         self.role.can_action = Mock(return_value=True)
+        self.tech = ModuleType(TECH_MODULE)
+        self.tech.tech_pack_board_for = lambda d: d.get("tech_pack_source_board") or d.get("mood_board")
         with patch.dict(sys.modules, {"frappe": self.frappe,
                                      "frappe.utils": utils, ACTION_MODULE: self.role}):
             spec = importlib.util.spec_from_file_location("move_under_test", MODULE)
@@ -68,12 +71,15 @@ class MoveTests(unittest.TestCase):
         self.frappe.get_doc = Mock(side_effect=lambda dt, name, **kw: self.records[dt, name])
 
     def run_move(self, modified=REV, reason="Rebalance display"):
-        return self.move.move("D1", "B", "A", modified, reason)
+        with patch.dict(sys.modules, {TECH_MODULE: self.tech}):
+            return self.move.move("D1", "B", "A", modified, reason)
 
     def test_single_changes_only_board_and_protects_planning(self):
         self.assertEqual(self.run_move()["moved"], ["D1"])
         self.frappe.db.set_value.assert_called_once_with(
-            "Design Code", "D1", {"mood_board":"B", "planning_pinned_after_board_move":1})
+            "Design Code", "D1", {"mood_board":"B", "collection":"Hajj",
+                                  "planning_pinned_after_board_move":1,
+                                  "tech_pack_source_board":"A"})
         self.records["Design Code","D1"].add_comment.assert_called_once()
 
     def test_linked_pair_moves_together(self):
@@ -99,24 +105,29 @@ class MoveTests(unittest.TestCase):
             self.run_move(modified="2026-12-16 09:00:00")
         self.frappe.db.set_value.assert_not_called()
 
-    def test_wrong_destination_hierarchy_rejected(self):
-        self.records["Mood Board","B"].display_date = "2027-06-01"
+    def test_wrong_season_rejected(self):
+        self.records["Mood Board","B"].season = "Winter"
         with self.assertRaisesRegex(ValueError,"destination must match"): self.run_move()
         self.frappe.db.set_value.assert_not_called()
 
-    def test_board_scoped_tech_pack_rejected(self):
-        self.frappe.db.sql.return_value = [(1,)]
-        with self.assertRaisesRegex(ValueError,"already links"): self.run_move()
-        self.frappe.db.set_value.assert_not_called()
+    def test_cross_collection_retains_planning_and_tech_pack(self):
+        board = self.records["Mood Board","B"]
+        board.collection, board.display_date, board.drop = "Summer", "2027-06-01", "Drop- 02"
+        self.records["Design Code","D1"].tech_pack_not_required = 0
+        self.assertEqual(self.run_move()["moved"], ["D1"])
+        self.frappe.db.set_value.assert_called_once_with(
+            "Design Code", "D1", {"mood_board":"B", "collection":"Summer",
+                                  "planning_pinned_after_board_move":1,
+                                  "tech_pack_source_board":"A"})
+
+    def test_second_move_does_not_reset_tech_pack_scope(self):
+        self.records["Design Code","D1"].tech_pack_source_board = "ORIGINAL"
+        self.run_move()
+        self.assertEqual(self.frappe.db.set_value.call_args.args[2]["tech_pack_source_board"],"ORIGINAL")
 
     def test_existing_costing_rejected(self):
         self.frappe.db.exists.side_effect = lambda dt, _: dt == "Design Cost Breakdown"
         with self.assertRaisesRegex(ValueError,"Cost Breakdown"): self.run_move()
-        self.frappe.db.set_value.assert_not_called()
-
-    def test_unfinished_tech_pack_dependency_rejected(self):
-        self.records["Design Code","D1"].tech_pack_not_required=0
-        with self.assertRaisesRegex(ValueError,"uses the Mood Board Tech Pack"): self.run_move()
         self.frappe.db.set_value.assert_not_called()
 
     def test_dangling_pair_rejected(self):
