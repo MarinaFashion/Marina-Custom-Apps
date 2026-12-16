@@ -73,10 +73,13 @@ class DesignDocument(Document):
             # A Tech Pack's Mood Board and designer-file mapping are the
             # authoritative evidence. Manual Design Code overrides must not
             # assign files to the wrong designer.
+            from marina_custom_apps.design_management.clean_milestones.tech_pack_matching import (
+                tech_pack_board_for,
+            )
             for assignment in self.get("assignments") or []:
                 info = frappe.db.get_value("Design Code", assignment.design_code,
-                    ["mood_board", "designer"], as_dict=True)
-                if (not info or info.mood_board != self.tech_pack_mood_board
+                    ["mood_board", "tech_pack_source_board", "designer"], as_dict=True)
+                if (not info or tech_pack_board_for(info) != self.tech_pack_mood_board
                         or info.designer not in unique_designers):
                     # Keep historical assignments unchanged if a Designer
                     # was reassigned after this document was Published.
@@ -196,8 +199,11 @@ class DesignDocument(Document):
                         "Design Milestone Type", row.target_milestone_type):
                     frappe.throw("Unknown target milestone: " +
                                  row.target_milestone_type)
-                row.mood_board = frappe.db.get_value(
-                    "Design Code", row.design_code, "mood_board")
+                if self.get("tech_pack_mood_board"):
+                    row.mood_board = self.tech_pack_mood_board
+                else:
+                    row.mood_board = frappe.db.get_value(
+                        "Design Code", row.design_code, "mood_board")
             else:
                 # The Design Code's Mood Board cannot change after creation.
                 row.mood_board = old_assignment.mood_board
