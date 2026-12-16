@@ -331,6 +331,56 @@ frappe.ui.form.on("Design Code", {
                 console.warn("Marina Design: milestone reset permission check failed",error);
             });
             marina_add_design_responsibility_button(frm);
+            frappe.call({
+                method:"marina_custom_apps.design_management.mood_board_move.can_move",
+                args:{design_code:design}
+            }).then(({message:allowed})=>{
+                if(!allowed || frm.doc.name!==design ||
+                        frm.__marina_menu_version!==generation)return;
+                marina_design_button(frm,"Move to Mood Board",()=>{
+                    if(frm.is_dirty()){
+                        frappe.msgprint(__("Save or discard changes before moving this design."));
+                        return;
+                    }
+                    const source=frm.doc.mood_board, revision=frm.doc.modified;
+                    const dialog=new frappe.ui.Dialog({
+                        title:__("Move to Mood Board"),
+                        fields:[
+                            ...(frm.doc.part_of_set ? [{
+                                fieldname:"set_notice",fieldtype:"HTML",
+                                options:__("Both linked designs will move together.")
+                            }] : []),
+                            {fieldtype:"Link",options:"Mood Board",fieldname:"target",
+                                label:__("Destination Mood Board"),reqd:1,
+                                get_query:()=>({filters:{name:["!=",source]}})},
+                            {fieldtype:"Small Text",fieldname:"reason",label:__("Reason"),reqd:1}
+                        ],
+                        primary_action_label:__("Move"),
+                        primary_action:async values=>{
+                            if(frm.doc.name!==design || frm.is_dirty() ||
+                                    frm.doc.modified!==revision){
+                                frappe.msgprint(__("Reload the design and try again."));
+                                return;
+                            }
+                            dialog.get_primary_btn().prop("disabled",true);
+                            try{
+                                await frappe.call({
+                                    method:"marina_custom_apps.design_management.mood_board_move.move",
+                                    args:{design_code:design,target_board:values.target,
+                                        expected_source:source,expected_modified:revision,
+                                        reason:values.reason},
+                                    freeze:true
+                                });
+                                dialog.hide();
+                                if(frm.doc.name===design)await frm.reload_doc();
+                            }finally{
+                                dialog.get_primary_btn().prop("disabled",false);
+                            }
+                        }
+                    });
+                    dialog.show();
+                },"Actions");
+            }).catch(error=>console.warn("Mood Board move permission check failed",error));
             // Frappe List supports a child-table dotted field filter.
             // Parent document read permissions continue to apply.
             if(typeof frappe.model?.can_read!=="function" ||
