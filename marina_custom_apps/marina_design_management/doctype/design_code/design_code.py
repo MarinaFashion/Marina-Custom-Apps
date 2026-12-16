@@ -64,6 +64,9 @@ class DesignCode(Document):
         if cint(self.get("planning_pinned_after_board_move")) != cint(
                 before.get("planning_pinned_after_board_move") if before else 0):
             frappe.throw("Planning protection can only be set by Move to Mood Board")
+        if (self.get("tech_pack_source_board") or "") != (
+                (before.get("tech_pack_source_board") or "") if before else ""):
+            frappe.throw("Tech Pack scope can only be preserved by Move to Mood Board")
         self._validate_creation_date(before)
         if before and cint(before.get("tech_pack_not_required")) != cint(
                 self.get("tech_pack_not_required")):
