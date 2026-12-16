@@ -25,6 +25,7 @@ ACTIONS = frozenset({
     "Return to Milestone",
     "Clear Related Milestones",
     "Manage Role Permissions",
+    "Move Design to Mood Board",
     "Assign Team Tasks",
     "Reassign Team Tasks",
     "Approve Design Cost Breakdown",
