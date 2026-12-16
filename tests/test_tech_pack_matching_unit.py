@@ -69,6 +69,17 @@ class TechPackMatchingTests(unittest.TestCase):
         self.design.designer = "other@example.test"
         self.assertIsNone(self.match.designer_file(self.doc, self.design))
 
+    def test_moved_design_still_matches_only_original_board_and_designer(self):
+        self.design.mood_board = "SUMMER-DESTINATION"
+        self.design.tech_pack_source_board = self.doc.tech_pack_mood_board
+        self.assertEqual(self.match.designer_file(self.doc, self.design),
+                         "/private/files/razan.pdf")
+        self.doc.tech_pack_mood_board = "SUMMER-DESTINATION"
+        self.assertIsNone(self.match.designer_file(self.doc, self.design))
+        self.doc.tech_pack_mood_board = self.design.tech_pack_source_board
+        self.design.designer = "not-an-assigned-designer@example.test"
+        self.assertIsNone(self.match.designer_file(self.doc, self.design))
+
     def test_draft_superseded_or_non_tech_pack_never_matches(self):
         for key, value in (
             ("publication_status", "Draft"),
