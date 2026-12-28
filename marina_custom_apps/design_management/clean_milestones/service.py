@@ -445,7 +445,7 @@ def _next_allowed(snapshot, old):
 
 def advance(design_code, execution_name, next_step, reason=None,
             evidence_document=None, confirm_evidence_link=False,
-            step_change_date=None):
+            step_change_date=None, *, no_evidence_required=False):
     """User-selected manual step; custody changes to target step's designated role."""
     design = _design(design_code)
     actor = frappe.session.user
@@ -504,8 +504,16 @@ def advance(design_code, execution_name, next_step, reason=None,
     # Validate next custody BEFORE binding evidence; any later failure still
     # rolls back both assignment and milestone in the request transaction.
     next_custodian = _role_user(design, stage["custody_role"])
+    if no_evidence_required not in (False, True, 0, 1, "0", "1"):
+        frappe.throw("Invalid No Evidence Required selection")
+    waived = no_evidence_required in (True, 1, "1")
+    if waived:
+        if next_step != "Completed":
+            frappe.throw("No Evidence Required is available only for individual completion")
+        if evidence_document or str(confirm_evidence_link).lower() in ("1", "true"):
+            frappe.throw("Choose either evidence or No Evidence Required")
     chosen_document = None
-    if stage["requires_evidence"]:
+    if stage["requires_evidence"] and not waived:
         from marina_custom_apps.design_management.clean_milestones.evidence import required_document
         chosen_document = required_document(
             design_code, row.milestone_type, stage["evidence_type"],
@@ -553,9 +561,14 @@ def advance(design_code, execution_name, next_step, reason=None,
     if next_step == "Completed":
         frappe.db.set_value("Design Milestone Plan Entry", plan.name,
                             "plan_state", "Completed", update_modified=False)
+    audit_reason = reason
+    if waived:
+        audit_reason = "No Evidence Required: explicitly selected."
+        if reason:
+            audit_reason += " " + reason.strip()
     event_id = _event(design, plan, row, "Step " + next_step,
            old=old_step, prior=old_custodian,
-           actor=actor, reason=reason, evidence=chosen_document,
+           actor=actor, reason=audit_reason, evidence=chosen_document,
            evidence_file=chosen_file, effective_date=effective_day)
     triggered = _activate(design, row.milestone_type, next_step,
                           configured_steps(snapshot["steps"]), plan.sequence,

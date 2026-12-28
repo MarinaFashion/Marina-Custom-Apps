@@ -61,7 +61,7 @@ def change_fabric_approval(design_code, approval, reason, previous_approval=None
     if approval == saved:
         return {"unchanged": True, "fabric_approval": saved}
     old = saved
-    audit_note = "Fabric Approval: {} → {}. Reason: {}".format(
+    audit_note = "Fabric Approval: {} â†’ {}. Reason: {}".format(
         old or "Not Set", approval, reason.strip())
     state = switch_existing_plan(design, approval, audit_note)
     frappe.db.set_value("Design Code", design_code, "fabric_approval_required",
@@ -119,10 +119,10 @@ def create_plan(design_code, milestone_types, lead_time_overrides=None):
 @frappe.whitelist(methods=["POST"])
 def advance_step(design_code, execution_name, next_step,
                  reason=None, evidence_document=None,
-                 confirm_evidence_link=False, step_change_date=None):
+                 confirm_evidence_link=False, step_change_date=None, no_evidence_required=False):
     return service.advance(design_code, execution_name, next_step,
                            reason, evidence_document, confirm_evidence_link,
-                           step_change_date)
+                           step_change_date, no_evidence_required=no_evidence_required)
 
 
 @frappe.whitelist()

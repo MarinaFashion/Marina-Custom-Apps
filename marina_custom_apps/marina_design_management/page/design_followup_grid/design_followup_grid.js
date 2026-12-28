@@ -1,4 +1,4 @@
-/* Clean milestone follow-up — all transitions/permissions are server enforced. */
+/* Clean milestone follow-up â€” all transitions/permissions are server enforced. */
 /* Design-specific baseline preview; server independently validates inputs.
    Uses proportional cumulative rounding just like planning_overrides.py. */
 function marinaProjectDesignPlan(types, selected, customDays, designDate) {
@@ -228,7 +228,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
     }).catch(error=>{
         console.warn("Unable to load Milestone Type options",error);
         $('<option>').val("").prop("disabled",true)
-            .text(__("Milestone types unavailable — reload page")).appendTo(milestoneType);
+            .text(__("Milestone types unavailable â€” reload page")).appendTo(milestoneType);
     });
     const viewBox=filterColumn(__("Group By"),"140px");
     const groupBy=$('<select class="form-control input-sm"></select>')
@@ -266,7 +266,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
     }).catch(error=>{
         console.warn("Unable to load Factory filter choices",error);
         $('<option>').prop("disabled",true)
-            .text(__("Factory choices unavailable — reload page")) .appendTo(factory);
+            .text(__("Factory choices unavailable â€” reload page")) .appendTo(factory);
     });
 
     [search,groupBy,milestoneFilter,size].forEach(el=>el.css("width","100%"));
@@ -348,7 +348,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                 const codes=parsePastedCodes(values.codes);
                 if(!codes.length || codes.length>500 ||
                         codes.some(code=>code.length>140 || /\s/.test(code))){
-                    frappe.msgprint(__("Enter 1–500 valid Design Codes (maximum 140 characters each)."));
+                    frappe.msgprint(__("Enter 1â€“500 valid Design Codes (maximum 140 characters each)."));
                     return;
                 }
                 dirtyGuard(()=>{
@@ -424,7 +424,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
     const designIdentityHTML = (design,di) =>
         '<div class="d-flex align-items-center">'+imageHTML(design)+
         '<div style="min-width:125px">'+designTitleHTML(design,di)+
-        '<div class="small text-muted">'+esc(design.mood_board||"—")+'</div>'+
+        '<div class="small text-muted">'+esc(design.mood_board||"â€”")+'</div>'+
         '</div></div>';
     // Business-day timing is NOT used here: milestone lead times and this
     // variance are calendar days. UTC-midnight avoids local DST shifts.
@@ -438,10 +438,10 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
     };
     const varianceHTML = row => {
         if(row.plan_state!=="Completed" || row.status!=="Completed")
-            return "—";
+            return "â€”";
         const projected=dayNumber(row.projected_due_date);
         const completed=dayNumber(row.completion_date);
-        if(projected===null || completed===null)return "—";
+        if(projected===null || completed===null)return "â€”";
         const difference=completed-projected;
         if(difference<0)
             return '<span class="text-success font-weight-bold">'+
@@ -466,7 +466,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
             '<textarea class="form-control input-sm mdm-grid-note" data-design="'+di+
             '" data-milestone="'+mi+'" rows="2" maxlength="500" '+
             'style="min-width:170px;max-width:310px">'+esc(currentNote)+'</textarea>':
-            '<span class="small" style="white-space:pre-wrap">'+esc(currentNote||"—")+'</span>';
+            '<span class="small" style="white-space:pre-wrap">'+esc(currentNote||"â€”")+'</span>';
         const steps=(row.allowed_steps||[]).map(step=>
             '<button type="button" class="btn btn-default btn-xs mdm-grid-step mr-1 mb-1" '+
             'data-design="'+di+'" data-milestone="'+mi+'" data-step="'+esc(step)+'">'+
@@ -478,21 +478,21 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                 esc(row.evidence_title||row.evidence_document)+'</a>':
                 '<span title="'+esc(__("No downloadable attachment"))+'">'+
                 esc(row.evidence_title||row.evidence_document)+'</span>'):
-            (row.evidence_document?__('Restricted document'):'—');
+            (row.evidence_document?__('Restricted document'):'â€”');
         return '<tr>'+bulkCell+
             (includeDesign?'<td style="min-width:225px">'+designIdentityHTML(design,di)+'</td>':'')+
             '<td style="min-width:155px">'+esc(row.milestone_type)+'</td>'+
             '<td class="'+statusClass(row)+'">'+esc(row.status)+'</td>'+
             '<td>'+note+'</td>'+
-            '<td style="white-space:nowrap">'+esc(row.projected_due_date||"—")+'</td>'+
-            '<td style="white-space:nowrap">'+esc(row.completion_date||"—")+'</td>'+
+            '<td style="white-space:nowrap">'+esc(row.projected_due_date||"â€”")+'</td>'+
+            '<td style="white-space:nowrap">'+esc(row.completion_date||"â€”")+'</td>'+
             '<td style="white-space:nowrap">'+varianceHTML(row)+'</td>'+
             '<td style="min-width:150px">'+
-                '<div class="font-weight-bold">'+esc(row.custodian_title||"—")+'</div>'+
-                '<div class="small text-info">'+esc(row.current_role||"—")+'</div>'+
+                '<div class="font-weight-bold">'+esc(row.custodian_title||"â€”")+'</div>'+
+                '<div class="small text-info">'+esc(row.current_role||"â€”")+'</div>'+
             '</td>'+
             '<td>'+evidence+'</td>'+
-            '<td style="min-width:155px">'+(steps||'—')+'</td>'+
+            '<td style="min-width:155px">'+(steps||'â€”')+'</td>'+
             '</tr>';
     };
     const designRowsHTML = (design,di) => {
@@ -515,7 +515,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                 design.baseline_earned_days,design.baseline_total_days
             ]);
         const label=expanded?__("Collapse milestones"):__("Expand milestones");
-        const arrow=expanded?"▾":"▸";
+        const arrow=expanded?"â–¾":"â–¸";
         let html='<tr class="table-active mdm-design-header"><td colspan="'+
             (bulkEnabled()?10:9)+'">'+
             '<div class="d-flex align-items-center">'+
@@ -528,9 +528,9 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
             'title="'+esc(tooltip)+'">'+
             esc(completionText)+'</span></div>'+
             '<div class="small text-muted">'+__("Mood Board")+': '+
-            esc(design.mood_board||"—")+'</div>'+
+            esc(design.mood_board||"â€”")+'</div>'+
             '<div class="small text-muted">'+
-            __("{0} milestones · {1} active · {2} completed",[
+            __("{0} milestones Â· {1} active Â· {2} completed",[
                 design.milestones.length,active,completed])+
             '</div></div></div></td></tr>';
         if(!expanded)return html;
@@ -597,8 +597,8 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
         prev.add(footerPrev).prop("disabled",data.page<=1);
         next.add(footerNext).prop("disabled",!data.has_more);
         footer.show();
-        info.text(__("Grouped by {0} (current page)",[groupName])+" · "+
-            designs.length+" "+__("designs on this page")+" · "+
+        info.text(__("Grouped by {0} (current page)",[groupName])+" Â· "+
+            designs.length+" "+__("designs on this page")+" Â· "+
             flatCount+" "+__("milestones"));
         const headers=(bulkEnabled()?[__("Select")]:[])
             .concat(grouped?[__("Design")]:[]).concat([
@@ -674,9 +674,19 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                     {fieldname:"reason",label:__("Reason / Review Notes"),fieldtype:"Small Text",
                      reqd:step==="Rework"?1:0,
                      description:__("A reason is required for rework and manager overrides.")},
+                    {fieldname:"no_evidence_required",label:__("No Evidence Required"),
+                     fieldtype:"Check",default:0,hidden:step==="Completed"?0:1,
+                     onchange(){
+                         if(dialog.get_value("no_evidence_required")){
+                             dialog.set_value("evidence_document","");
+                         }
+                     },
+                     description:__("Record your decision to complete without a new evidence file.")},
                     {fieldname:"evidence_document",label:__("Published Evidence"),
                      fieldtype:"Link",options:"Design Document",
-                     hidden:requiredType?0:1,reqd:requiredType?1:0,
+                     hidden:requiredType?0:1,reqd:requiredType&&step!=="Completed"?1:0,
+                     mandatory_depends_on:requiredType&&step==="Completed"?"eval:!doc.no_evidence_required":null,
+                     depends_on:step==="Completed"?"eval:!doc.no_evidence_required":null,
                      description:requiredType
                          ? __("Choose a Published document. If not yet linked, confirm its assignment to this Design and milestone before completing the step.")
                          : __("Evidence is not required for this step."),
@@ -688,11 +698,20 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                 ],
                 primary_action_label:actionLabel(row.status,step),
                 primary_action(values){
+                    if(requiredType && !values.evidence_document && !values.no_evidence_required){
+                        frappe.msgprint(__("Select Published Evidence or check No Evidence Required."));
+                        return;
+                    }
+                    if(values.no_evidence_required && values.evidence_document){
+                        frappe.msgprint(__("Choose either evidence or No Evidence Required."));
+                        return;
+                    }
                     const submit=confirmed=>endpoint("advance_step",{
                         design_code:design.name,execution_name:row.execution,
                         next_step:step,reason:values.reason,
                         step_change_date:values.step_change_date,
                         evidence_document:values.evidence_document,
+                        no_evidence_required:values.no_evidence_required?1:0,
                         confirm_evidence_link:confirmed?1:0
                     },true).then(()=>{dialog.hide();reload()});
                     if(!requiredType || !values.evidence_document){
@@ -862,15 +881,15 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
         });
         dialog.show();
         dialog.fields_dict.summary_html.$wrapper.html(
-            '<p><b>'+esc(preview.milestone_type)+'</b> — '+
-            esc(preview.current_step)+' — '+esc(preview.custodian)+'</p>'+
+            '<p><b>'+esc(preview.milestone_type)+'</b> â€” '+
+            esc(preview.current_step)+' â€” '+esc(preview.custodian)+'</p>'+
             '<p>'+esc(__("{0} designs selected",[preview.count]))+'</p>'+
             '<div style="max-height:130px;overflow:auto">'+
             preview.design_codes.map(code=>'<span class="badge badge-light mr-1 mb-1">'+
                 esc(code)+'</span>').join("")+'</div>'+
             (documentRequired?'<p class="small text-muted">'+
                 esc(__("Required evidence type: {0}",[preview.evidence_type]))+
-                ' · '+esc(__("{0} Published documents available",[
+                ' Â· '+esc(__("{0} Published documents available",[
                     (preview.evidence_options||[]).length]))+'</p>':"")
         );
     }));
@@ -922,7 +941,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                         x.performed_on,x.effective_date,x.milestone_type,x.action,
                         x.performed_by_username,x.from_status,x.to_status,
                         x.from_user_username,x.to_user_username,x.reason
-                    ].map(v=>'<td style="white-space:pre-wrap">'+esc(v||"—")+'</td>').join("")+
+                    ].map(v=>'<td style="white-space:pre-wrap">'+esc(v||"â€”")+'</td>').join("")+
                     '</tr>').join("")+'</tbody></table>':esc(__("No workflow history.")));
                 label.text(__("Page")+" "+(offset/50+1));
                 previous.prop("disabled",offset===0);
@@ -963,7 +982,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
             frappe.msgprint(__("Save up to 50 milestone notes at a time."));return;
         }
         if(edits.some(r=>r.note.trim().length<1 || r.note.trim().length>500)){
-            frappe.msgprint(__("Each edited note must have 1–500 characters."));return;
+            frappe.msgprint(__("Each edited note must have 1â€“500 characters."));return;
         }
         endpoint("save_followup_notes",{changes:edits},true).then(result=>{
             frappe.show_alert({indicator:"green",
@@ -1090,13 +1109,13 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                     '<div style="margin:0;min-width:0">'+
                     '<b>'+esc(t.name)+'</b> <small class="text-muted">'+
                     esc(t.start_with_design_creation?__("Start with Design Creation"):
-                        ((t.depends_on_type||"—")+" → "+(t.r22_trigger_status||"Completed")))+
+                        ((t.depends_on_type||"â€”")+" â†’ "+(t.r22_trigger_status||"Completed")))+
                     '</small></div>'+
                     '<input type="number" class="form-control input-sm mdm-plan-lead" '+
                     'data-name="'+esc(t.name)+'" min="0" max="3650" step="1" '+
                     'aria-label="'+esc(__("Lead Time Days")+" - "+t.name)+'" '+
                     'value="'+Number(t.default_lead_days||0)+'" '+(single?'disabled ':'')+'/>'+
-                    '<span class="mdm-plan-date small" data-index="'+index+'">—</span></div>';
+                    '<span class="mdm-plan-date small" data-index="'+index+'">â€”</span></div>';
             }).join("");
             const container=dialog.fields_dict.selection.$wrapper;
             container.html('<p class="text-muted small">'+
@@ -1118,7 +1137,7 @@ frappe.pages["design-followup-grid"].on_page_load = function (wrapper) {
                 types.forEach((t,i)=>{
                     const due=dates[t.name]?.due;
                     container.find('.mdm-plan-date[data-index="'+i+'"]')
-                        .text(due?(frappe.datetime.str_to_user(due)||due):"—");
+                        .text(due?(frappe.datetime.str_to_user(due)||due):"â€”");
                 });
                 const missing=[...selected].some(name=>!dates[name]?.due);
                 const btn=dialog.get_primary_btn?.();
