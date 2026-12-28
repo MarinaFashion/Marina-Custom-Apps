@@ -45,31 +45,34 @@ frappe.pages["design-management-dashboard"].on_page_load=function(wrapper){
     function safe(value){return esc(String(value??""));}
     const boardSelect=page.main.find('[data-filter="mood_board"]');
     let boardRequest=0;
-    function loadMoodBoards(){
+    // Frappe v15 can return a jQuery thenable, which has no Promise.finally().
+    // Await it so JavaScript owns cleanup on success, rejection, or synchronous failure.
+    async function loadMoodBoards(){
         const token=++boardRequest;
-        const args={};
-        ["year","season","collection","drop"].forEach(field=>{
-            const value=page.main.find('[data-filter="'+field+'"]').val();
-            if(value && String(value).trim())args[field]=String(value).trim();
-        });
-        const previous=boardSelect.val();
         boardSelect.prop("disabled",true);
-        return frappe.call({
-            method:"marina_custom_apps.design_management.api.dashboard.get_dashboard_mood_board_options",
-            args
-        }).then(({message:boards})=>{
+        try {
+            const args={};
+            ["year","season","collection","drop"].forEach(field=>{
+                const value=page.main.find('[data-filter="'+field+'"]').val();
+                if(value && String(value).trim())args[field]=String(value).trim();
+            });
+            const previous=boardSelect.val();
+            const {message:boards}=await frappe.call({
+                method:"marina_custom_apps.design_management.api.dashboard.get_dashboard_mood_board_options",
+                args
+            });
             if(token!==boardRequest)return;
             boardSelect.empty().append($('<option></option>').val("").text(__("All Mood Boards")));
             (boards||[]).forEach(name=>
                 boardSelect.append($('<option></option>').val(name).text(name)));
             boardSelect.val((boards||[]).includes(previous)?previous:"");
-        }).catch(error=>{
+        } catch(error) {
             if(token!==boardRequest)return;
             console.error("Unable to load dashboard Mood Boards",error);
             frappe.show_alert({message:__("Unable to load Mood Board options"),indicator:"orange"});
-        }).finally(()=>{
+        } finally {
             if(token===boardRequest)boardSelect.prop("disabled",false);
-        });
+        }
     }
     // Only reload choices when hierarchy filters change; no per-keystroke
     // queries and no unnecessary extra request on dashboard Refresh.
@@ -114,25 +117,26 @@ frappe.pages["design-management-dashboard"].on_page_load=function(wrapper){
     let request=0;
     let pending=false;
     let loaded=false;
-    function refresh(){
+    async function refresh(){
         if(pending)return;
         pending=true;
         const token=++request;
-        if(!loaded){
-            summary.html(loadingHTML());
-            currentDistribution.empty();
-            completedDistribution.empty();
-        }
-        const filters={};
-        page.main.find("[data-filter]").each((_,el)=>{
-            if(el.value?.trim())filters[el.dataset.filter]=el.value.trim();
-        });
-        frappe.call({
-            method:"marina_custom_apps.design_management.api.dashboard.get_design_dashboard",
-            args:filters
-        }).then(({message:r})=>{
-            if(token!==request||!r)return;
-            loaded=true;
+        try {
+            if(!loaded){
+                summary.html(loadingHTML());
+                currentDistribution.empty();
+                completedDistribution.empty();
+            }
+            const filters={};
+            page.main.find("[data-filter]").each((_,el)=>{
+                if(el.value?.trim())filters[el.dataset.filter]=el.value.trim();
+            });
+            const {message:r}=await frappe.call({
+                method:"marina_custom_apps.design_management.api.dashboard.get_design_dashboard",
+                args:filters
+            });
+            if(token!==request)return;
+            if(!r)throw new Error("Missing dashboard statistics");
             const cards=[
                 [__("Total Designs"),r.total],
                 [__("Average Completion"),safe(r.average_completion)+"%"],
@@ -154,7 +158,8 @@ frappe.pages["design-management-dashboard"].on_page_load=function(wrapper){
                 r.completed_milestones||[],
                 __("Number of designs that have completed each milestone."),
                 "completed");
-        }).catch(error=>{
+            loaded=true;
+        } catch(error) {
             if(token!==request)return;
             console.error("Unable to load Design Management Dashboard",error);
             if(!loaded){
@@ -165,7 +170,9 @@ frappe.pages["design-management-dashboard"].on_page_load=function(wrapper){
                 frappe.show_alert({indicator:"orange",message:__(
                     "Dashboard refresh failed. Previous figures are still shown.")});
             }
-        }).finally(()=>{if(token===request)pending=false;});
+        } finally {
+            if(token===request)pending=false;
+        }
     }
     wrapper.__marina_dashboard_refresh=()=>{if(!loaded && !pending)refresh();};
     loadMoodBoards();
